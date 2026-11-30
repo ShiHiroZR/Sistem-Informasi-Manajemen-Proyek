@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="800" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d0a5e"/>
+      <stop offset="55%" stop-color="#143E77"/>
+      <stop offset="100%" stop-color="#151098"/>
+    </linearGradient>
+    <filter id="shadow3" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#040824" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bg3)"/>
+  <circle cx="670" cy="110" r="180" fill="#F38504" fill-opacity="0.16"/>
+  <circle cx="130" cy="490" r="175" fill="#0554F2" fill-opacity="0.22"/>
+
+  <!-- Main Certificate / Deliverable Card -->
+  <g filter="url(#shadow3)">
+    <rect x="82" y="68" width="636" height="426" rx="22" fill="#FFFFFF"/>
+    <rect x="82" y="68" width="636" height="84" rx="22" fill="#151098"/>
+    <rect x="82" y="128" width="636" height="24" fill="#151098"/>
+
+    <text x="118" y="106" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#FBBF24" letter-spacing="1.2">BERITA ACARA SERAH TERIMA (BAST)</text>
+    <text x="118" y="133" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#FFFFFF">Serah Terima &amp; Arsip Proyek Selesai</text>
+
+    <!-- 100% Badge -->
+    <rect x="574" y="88" width="112" height="44" rx="12" fill="#10B981"/>
+    <text x="630" y="115" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF">100% DONE</text>
+
+    <!-- Checklist Items -->
+    <rect x="118" y="178" width="350" height="68" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <circle cx="152" cy="212" r="16" fill="#D1FAE5"/>
+    <path d="M145 212l5 5 10-10" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="180" y="207" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="800" fill="#143E77">Seluruh Milestone &amp; Task WBS</text>
+    <text x="180" y="227" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">Semua tugas berstatus Done (100%)</text>
+
+    <rect x="118" y="260" width="350" height="68" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <circle cx="152" cy="294" r="16" fill="#D1FAE5"/>
+    <path d="M145 294l5 5 10-10" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="180" y="289" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="800" fill="#143E77">Unggah Dokumen BAST Final PM</text>
+    <text x="180" y="309" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">Berkas BAST bertandatangan (PDF / DOCX)</text>
+
+    <rect x="118" y="342" width="350" height="68" rx="14" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <circle cx="152" cy="376" r="16" fill="#0554F2"/>
+    <path d="M145 376l5 5 10-10" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="180" y="371" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="800" fill="#143E77">Persetujuan Product Owner</text>
+    <text x="180" y="391" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#0554F2">BAST diterbitkan &amp; peran tim kembali siap</text>
+
+    <!-- Right Summary Card -->
+    <rect x="490" y="178" width="194" height="232" rx="16" fill="#F5F6FA" stroke="#E2E8F0"/>
+    <text x="587" y="208" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#64748B">STATUS TIM</text>
+    <circle cx="587" cy="264" r="36" fill="#FEF3E6" stroke="#F38504" stroke-width="3"/>
+    <path d="M573 264l10 10 18-18" stroke="#F38504" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="587" y="324" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="800" fill="#143E77">Archived &amp; Valid</text>
+    <text x="587" y="344" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">Anggota siap mengikuti</text>
+    <text x="587" y="360" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#64748B">proyek TEFA berikutnya</text>
+    <rect x="518" y="376" width="138" height="20" rx="10" fill="#151098"/>
+    <text x="587" y="390" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#FFFFFF">RIWAYAT TERARSIP</text>
+
+    <!-- Bottom Strip -->
+    <text x="118" y="452" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#64748B">Terintegrasi penuh dalam siklus proyek DISVA TEFA Vokasi Unesa</text>
+  </g>
+</svg>

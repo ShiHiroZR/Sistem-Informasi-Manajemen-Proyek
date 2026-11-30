@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="800" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#143E77"/>
+      <stop offset="55%" stop-color="#151098"/>
+      <stop offset="100%" stop-color="#0554F2"/>
+    </linearGradient>
+    <filter id="shadow2" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#040824" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bg2)"/>
+  <circle cx="110" cy="95" r="160" fill="#0554F2" fill-opacity="0.25"/>
+  <circle cx="690" cy="490" r="185" fill="#F38504" fill-opacity="0.16"/>
+
+  <!-- Kanban Window -->
+  <g filter="url(#shadow2)">
+    <rect x="64" y="64" width="672" height="432" rx="22" fill="#FFFFFF"/>
+    <rect x="64" y="64" width="672" height="58" rx="22" fill="#F5F6FA"/>
+    <rect x="64" y="100" width="672" height="22" fill="#F5F6FA"/>
+    <line x1="64" y1="122" x2="736" y2="122" stroke="#E2E8F0" stroke-width="1.5"/>
+
+    <text x="96" y="99" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#143E77">Papan Kanban &amp; Progres WBS</text>
+
+    <!-- Overall Progress Pill -->
+    <rect x="498" y="79" width="210" height="28" rx="14" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <text x="520" y="97" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#143E77">Progres Tim</text>
+    <rect x="598" y="89" width="64" height="8" rx="4" fill="#DBEAFE"/>
+    <rect x="598" y="89" width="48" height="8" rx="4" fill="#0554F2"/>
+    <text x="674" y="97" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#0554F2">75%</text>
+
+    <!-- Column 1: To Do -->
+    <rect x="90" y="144" width="194" height="324" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <circle cx="112" cy="168" r="5" fill="#94A3B8"/>
+    <text x="125" y="172" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#334155">To Do</text>
+    <rect x="242" y="158" width="26" height="18" rx="9" fill="#E2E8F0"/>
+    <text x="255" y="171" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#475569">2</text>
+
+    <rect x="104" y="190" width="166" height="92" rx="12" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="116" y="204" width="64" height="16" rx="5" fill="#FEF3E6"/>
+    <text x="148" y="215" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#F38504">UI/UX</text>
+    <text x="116" y="238" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#1E293B">Uji Usabilitas Pengguna</text>
+    <rect x="116" y="252" width="136" height="6" rx="3" fill="#E2E8F0"/>
+    <text x="116" y="272" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="600" fill="#64748B">0%</text>
+
+    <rect x="104" y="294" width="166" height="92" rx="12" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="116" y="308" width="68" height="16" rx="5" fill="#EFF6FF"/>
+    <text x="150" y="319" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#0554F2">DEPLOY</text>
+    <text x="116" y="342" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#1E293B">Setup Server Staging</text>
+    <rect x="116" y="356" width="136" height="6" rx="3" fill="#E2E8F0"/>
+    <text x="116" y="376" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="600" fill="#64748B">0%</text>
+
+    <!-- Column 2: In Progress -->
+    <rect x="303" y="144" width="194" height="324" rx="14" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <circle cx="325" cy="168" r="5" fill="#0554F2"/>
+    <text x="338" y="172" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#143E77">In Progress</text>
+    <rect x="455" y="158" width="26" height="18" rx="9" fill="#DBEAFE"/>
+    <text x="468" y="171" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#0554F2">2</text>
+
+    <rect x="317" y="190" width="166" height="106" rx="12" fill="#FFFFFF" stroke="#93C5FD"/>
+    <rect x="329" y="204" width="76" height="16" rx="5" fill="#DBEAFE"/>
+    <text x="367" y="215" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#151098">BACKEND</text>
+    <text x="329" y="238" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#1E293B">API Integrasi BAST</text>
+    <rect x="329" y="254" width="142" height="7" rx="3.5" fill="#E2E8F0"/>
+    <rect x="329" y="254" width="100" height="7" rx="3.5" fill="#0554F2"/>
+    <text x="329" y="280" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#0554F2">70% Selesai</text>
+
+    <rect x="317" y="308" width="166" height="106" rx="12" fill="#FFFFFF" stroke="#93C5FD"/>
+    <rect x="329" y="322" width="84" height="16" rx="5" fill="#FEF3E6"/>
+    <text x="371" y="333" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#F38504">FRONTEND</text>
+    <text x="329" y="356" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#1E293B">Dashboard Monitoring</text>
+    <rect x="329" y="372" width="142" height="7" rx="3.5" fill="#E2E8F0"/>
+    <rect x="329" y="372" width="120" height="7" rx="3.5" fill="#F38504"/>
+    <text x="329" y="398" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#F38504">85% Selesai</text>
+
+    <!-- Column 3: Done -->
+    <rect x="516" y="144" width="194" height="324" rx="14" fill="#ECFDF5" stroke="#A7F3D0"/>
+    <circle cx="538" cy="168" r="5" fill="#10B981"/>
+    <text x="551" y="172" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#065F46">Done</text>
+    <rect x="668" y="158" width="26" height="18" rx="9" fill="#D1FAE5"/>
+    <text x="681" y="171" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#059669">3</text>
+
+    <rect x="530" y="190" width="166" height="82" rx="12" fill="#FFFFFF" stroke="#A7F3D0"/>
+    <text x="542" y="216" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#1E293B">Desain Skema Database</text>
+    <rect x="542" y="232" width="142" height="7" rx="3.5" fill="#10B981"/>
+    <text x="542" y="256" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#059669">100% Terverifikasi</text>
+
+    <rect x="530" y="284" width="166" height="82" rx="12" fill="#FFFFFF" stroke="#A7F3D0"/>
+    <text x="542" y="310" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#1E293B">Autentikasi &amp; RBAC</text>
+    <rect x="542" y="326" width="142" height="7" rx="3.5" fill="#10B981"/>
+    <text x="542" y="350" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#059669">100% Terverifikasi</text>
+
+    <rect x="530" y="378" width="166" height="76" rx="12" fill="#FFFFFF" stroke="#A7F3D0"/>
+    <text x="542" y="404" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#1E293B">Modul Rekrutmen Tim</text>
+    <rect x="542" y="420" width="142" height="7" rx="3.5" fill="#10B981"/>
+    <text x="542" y="442" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" fill="#059669">100% Terverifikasi</text>
+  </g>
+</svg>
