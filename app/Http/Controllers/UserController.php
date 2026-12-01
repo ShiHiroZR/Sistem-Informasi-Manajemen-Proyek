@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Inertia;
 
 class UserController extends Controller
 {
@@ -27,9 +28,27 @@ class UserController extends Controller
             });
         }
 
-        $users = $query->paginate(12)->withQueryString();
+        $currentId = Auth::id();
 
-        return view('users.index', compact('users'));
+        $users = $query->paginate(12)
+            ->withQueryString()
+            ->through(fn ($u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'role' => $u->role,
+                'role_label' => $u->roleLabel(),
+                'created_at_label' => $u->created_at?->translatedFormat('d M Y'),
+                'can_delete' => $u->id !== $currentId && !$u->isSuperAdmin(),
+            ]);
+
+        return Inertia::render('Users/Index', [
+            'users' => $users,
+            'filters' => [
+                'search' => $request->input('search', ''),
+                'role' => $request->input('role', ''),
+            ],
+        ]);
     }
 
     public function store(Request $request)

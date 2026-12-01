@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class LandingPageTest extends TestCase
@@ -35,12 +36,12 @@ class LandingPageTest extends TestCase
         $response = $this->get('/');
 
         $response->assertOk();
-        $response->assertSee('DISVA');
-        $response->assertSee('Open Bidding');
-        $response->assertSee($openProject->title);
-        $response->assertDontSee($draftProject->title);
-        $response->assertSee(route('login'));
-        $response->assertSee(route('register'));
+        $response->assertInertia(function (Assert $page) use ($openProject, $draftProject) {
+            $page->component('Landing');
+            $titles = collect($page->toArray()['props']['openProjects'])->pluck('title')->all();
+            $this->assertContains($openProject->title, $titles);
+            $this->assertNotContains($draftProject->title, $titles);
+        });
     }
 
     public function test_authenticated_user_can_view_landing_page_with_dashboard_cta(): void
@@ -50,8 +51,10 @@ class LandingPageTest extends TestCase
         $response = $this->actingAs($user)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Buka Dashboard');
-        $response->assertSee($user->name);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Landing')
+            ->where('auth.user.name', $user->name)
+        );
     }
 
     public function test_quick_demo_login_and_switch_account_drawer_are_removed(): void
@@ -60,12 +63,14 @@ class LandingPageTest extends TestCase
 
         $loginPage = $this->get(route('login'));
         $loginPage->assertOk();
+        $loginPage->assertInertia(fn (Assert $page) => $page->component('Auth/Login'));
         $loginPage->assertDontSee('Akses Cepat Akun Demo');
         $loginPage->assertDontSee('Password default seluruh akun demo');
 
         $admin = User::factory()->create(['role' => 'superadmin']);
         $dashboard = $this->actingAs($admin)->get(route('dashboard'));
         $dashboard->assertOk();
+        $dashboard->assertInertia(fn (Assert $page) => $page->component('Dashboards/Superadmin'));
         $dashboard->assertDontSee('Demo Ganti Akun');
     }
 

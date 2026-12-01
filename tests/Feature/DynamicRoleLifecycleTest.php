@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class DynamicRoleLifecycleTest extends TestCase
@@ -37,7 +38,7 @@ class DynamicRoleLifecycleTest extends TestCase
         // Calon PM mengakses dashboard dan melihat dashboard Mahasiswa (User Biasa)
         $dashRes = $this->actingAs($calonPM)->get(route('dashboard'));
         $dashRes->assertOk();
-        $dashRes->assertViewIs('dashboards.user');
+        $dashRes->assertInertia(fn (Assert $page) => $page->component('Dashboards/User'));
 
         // Buat calon anggota tim kedua (role otomatis 'user')
         $calonTim = User::create([
@@ -87,7 +88,7 @@ class DynamicRoleLifecycleTest extends TestCase
         // Saat mengakses dashboard, tampil dashboard PM
         $pmDash = $this->actingAs($calonPM)->get(route('dashboard'));
         $pmDash->assertOk();
-        $pmDash->assertViewIs('dashboards.pm');
+        $pmDash->assertInertia(fn (Assert $page) => $page->component('Dashboards/Pm'));
 
         // 5. PM MENGUNDANG CALON TIM (DINDA) DENGAN KONTRAK KERJA
         $dummyKontrak = UploadedFile::fake()->create('Kontrak_Dinda_AI.pdf', 200, 'application/pdf');
@@ -114,7 +115,7 @@ class DynamicRoleLifecycleTest extends TestCase
         // Saat Dinda mengakses dashboard, tampil dashboard Tim
         $timDash = $this->actingAs($calonTim)->get(route('dashboard'));
         $timDash->assertOk();
-        $timDash->assertViewIs('dashboards.tim');
+        $timDash->assertInertia(fn (Assert $page) => $page->component('Dashboards/Tim'));
 
         // 6. PROYEK BERJALAN HINGGA SERAH TERIMA BAST (SELESAI)
         $project->update(['status' => 'handover']);
@@ -139,12 +140,16 @@ class DynamicRoleLifecycleTest extends TestCase
         // Keduanya saat membuka dashboard kembali melihat dashboard Mahasiswa (User Biasa) dengan portofolio proyek selesai
         $finalPmDash = $this->actingAs($calonPM)->get(route('dashboard'));
         $finalPmDash->assertOk();
-        $finalPmDash->assertViewIs('dashboards.user');
-        $finalPmDash->assertSee('Sistem Rekomendasi Skripsi AI');
+        $finalPmDash->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboards/User')
+            ->where('completedProjects.0.title', 'Sistem Rekomendasi Skripsi AI')
+        );
 
         $finalTimDash = $this->actingAs($calonTim)->get(route('dashboard'));
         $finalTimDash->assertOk();
-        $finalTimDash->assertViewIs('dashboards.user');
-        $finalTimDash->assertSee('Sistem Rekomendasi Skripsi AI');
+        $finalTimDash->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboards/User')
+            ->where('completedProjects.0.title', 'Sistem Rekomendasi Skripsi AI')
+        );
     }
 }

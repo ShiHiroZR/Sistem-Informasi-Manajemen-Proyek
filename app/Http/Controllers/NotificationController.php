@@ -5,13 +5,27 @@ namespace App\Http\Controllers;
 use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 
 class NotificationController extends Controller
 {
     public function index()
     {
-        $notifications = Auth::user()->appNotifications()->paginate(15);
-        return view('notifications.index', compact('notifications'));
+        $notifications = Auth::user()
+            ->appNotifications()
+            ->paginate(15)
+            ->through(fn ($notif) => [
+                'id' => $notif->id,
+                'title' => $notif->title,
+                'message' => $notif->message,
+                'is_read' => (bool) $notif->is_read,
+                'link' => $notif->link,
+                'created_at_human' => $notif->created_at?->diffForHumans(),
+            ]);
+
+        return Inertia::render('Notifications/Index', [
+            'notifications' => $notifications,
+        ]);
     }
 
     public function markAsRead(Notification $notification)

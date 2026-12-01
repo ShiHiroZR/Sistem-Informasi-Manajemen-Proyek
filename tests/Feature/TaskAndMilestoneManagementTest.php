@@ -9,6 +9,9 @@ use App\Models\Task;
 use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class TaskAndMilestoneManagementTest extends TestCase
@@ -26,6 +29,7 @@ class TaskAndMilestoneManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('public');
 
         $this->po = User::factory()->create(['role' => 'po']);
         $this->pm = User::factory()->create(['role' => 'pm']);
@@ -234,27 +238,27 @@ class TaskAndMilestoneManagementTest extends TestCase
             'progress_percent' => 0,
         ]);
 
-        // 3. Cek pembatasan: Edit langsung pada task yang terikat baseline oleh anggota tim atau PM harus DITOLAK
-        $blockEditRes = $this->actingAs($this->anggota1)->put(route('tasks.update', $this->task), [
+        // 3. Edit langsung pada task yang tercatat dalam baseline tetap DIIZINKAN selama masih dalam batas jadwal proyek
+        $directEditRes = $this->actingAs($this->anggota1)->put(route('tasks.update', $this->task), [
             'milestone_id' => $this->milestone->id,
             'title' => 'Judul Berubah Pasca Baseline',
             'assigned_to' => $this->anggota1->id,
         ]);
-        $blockEditRes->assertSessionHas('error');
-        $this->task->refresh();
-        $this->assertEquals('Membuat Wireframe Dashboard', $this->task->title);
-
-        // Super Admin memiliki bypass untuk mengubah langsung jika diperlukan darurat
-        $superAdmin = User::factory()->create(['role' => 'superadmin']);
-        $this->actingAs($superAdmin)->put(route('tasks.update', $this->task), [
-            'milestone_id' => $this->milestone->id,
-            'title' => 'Judul Berubah Pasca Baseline',
-            'assigned_to' => $this->anggota1->id,
-        ]);
+        $directEditRes->assertSessionHas('success');
         $this->task->refresh();
         $this->assertEquals('Judul Berubah Pasca Baseline', $this->task->title);
 
-        // 4. Hapus task kedua (task2 tidak terikat baseline, bisa dihapus langsung)
+        // Namun jika mencoba memperpanjang tanggal task MELEWATI batas milestone / target proyek, langsung DITOLAK
+        $overDeadlineRes = $this->actingAs($this->pm)->put(route('tasks.update', $this->task), [
+            'milestone_id' => $this->milestone->id,
+            'title' => 'Judul Berubah Pasca Baseline',
+            'assigned_to' => $this->anggota1->id,
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addDays(45)->toDateString(),
+        ]);
+        $overDeadlineRes->assertSessionHasErrors('end_date');
+
+        // 4. Hapus task kedua (bisa dihapus langsung)
         $this->actingAs($this->anggota2)->delete(route('tasks.destroy', $task2));
         $this->assertDatabaseMissing('tasks', ['id' => $task2->id]);
 
@@ -263,29 +267,42 @@ class TaskAndMilestoneManagementTest extends TestCase
         $this->assertEquals('Membuat Wireframe Dashboard', $baseline->snapshot[0]['tasks'][0]['title']);
         $this->assertCount(1, $baseline->snapshot[0]['tasks']);
 
-        // 6. Pastikan halaman jadwal tetap dapat dirender normal dengan data baseline
+        // 6. Pastikan halaman jadwal tetap dapat dirender normal via Inertia dengan data baseline
         $viewRes = $this->actingAs($this->pm)->get(route('schedules.index', $this->project));
         $viewRes->assertOk();
-        $viewRes->assertSee('Baseline Aktif');
-        $viewRes->assertSee('Judul Berubah Pasca Baseline');
+        $viewRes->assertInertia(fn (Assert $page) => $page
+            ->component('Schedules/Index')
+            ->where('baseline.label', 'Baseline V1')
+            ->has('tasks', 1)
+            ->where('tasks.0.title', 'Judul Berubah Pasca Baseline')
+            ->where('scheduleVersions.0.status_badge.text', fn ($text) => str_contains($text, 'Baseline Aktif'))
+        );
     }
 
-    public function test_baseline_tied_task_and_milestone_reject_direct_deletion(): void
+    public function test_baseline_does_not_lock_direct_deletion_within_project(): void
     {
         // 1. Simpan Baseline V1
         $this->actingAs($this->pm)->post(route('schedules.save_baseline', $this->project), [
             'label' => 'Baseline V1',
         ]);
 
-        // 2. Coba hapus task langsung oleh PM -> Harus ditolak
-        $delTaskRes = $this->actingAs($this->pm)->delete(route('tasks.destroy', $this->task));
-        $delTaskRes->assertSessionHas('error');
-        $this->assertDatabaseHas('tasks', ['id' => $this->task->id]);
+        // 2. Edit milestone langsung dalam batas waktu proyek -> Sukses tanpa CR
+        $editMsRes = $this->actingAs($this->pm)->put(route('milestones.update', $this->milestone), [
+            'title' => 'Milestone Diubah Langsung',
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addDays(20)->toDateString(),
+        ]);
+        $editMsRes->assertSessionHas('success');
 
-        // 3. Coba hapus milestone langsung oleh PM -> Harus ditolak
+        // 3. Hapus task langsung oleh PM -> Sukses (tidak dikunci baseline)
+        $delTaskRes = $this->actingAs($this->pm)->delete(route('tasks.destroy', $this->task));
+        $delTaskRes->assertSessionHas('success');
+        $this->assertDatabaseMissing('tasks', ['id' => $this->task->id]);
+
+        // 4. Hapus milestone langsung oleh PM -> Sukses (tidak dikunci baseline)
         $delMilestoneRes = $this->actingAs($this->pm)->delete(route('milestones.destroy', $this->milestone));
-        $delMilestoneRes->assertSessionHas('error');
-        $this->assertDatabaseHas('milestones', ['id' => $this->milestone->id]);
+        $delMilestoneRes->assertSessionHas('success');
+        $this->assertDatabaseMissing('milestones', ['id' => $this->milestone->id]);
     }
 
     public function test_cr_submission_and_po_approval_updates_baseline_tied_task(): void
@@ -295,10 +312,11 @@ class TaskAndMilestoneManagementTest extends TestCase
             'label' => 'Baseline V1',
         ]);
 
-        // 2. Anggota tim ajukan Change Request untuk mengedit task
+        // 2. Anggota tim ajukan Change Request untuk mengedit task (wajib lampiran dokumen)
         $crRes = $this->actingAs($this->anggota1)->post(route('change_requests.store', $this->project), [
             'type' => 'schedule',
             'reason' => 'Perlu penyesuaian judul dan tenggat karena kendala teknis',
+            'attachment' => UploadedFile::fake()->create('Justifikasi_Teknis.pdf', 150, 'application/pdf'),
             'target_type' => 'task',
             'target_id' => $this->task->id,
             'target_action' => 'edit',
@@ -352,13 +370,19 @@ class TaskAndMilestoneManagementTest extends TestCase
         $this->assertFalse((bool) $oldBaseline->is_baseline);
         $this->assertEquals('Membuat Wireframe Dashboard', $oldBaseline->snapshot[0]['tasks'][0]['title']);
 
-        // 7. Pastikan fitur Riwayat Baseline menampilkan versi lama, pra-CR, dan baseline aktif baru
+        // 7. Pastikan fitur Riwayat Baseline mengirimkan versi lama, pra-CR, dan baseline aktif baru ke Inertia
         $schedPage = $this->actingAs($this->pm)->get(route('schedules.index', $this->project));
         $schedPage->assertOk();
-        $schedPage->assertSee('Riwayat Baseline &amp; Snapshot Jadwal', false);
-        $schedPage->assertSee('Baseline Aktif');
-        $schedPage->assertSee('Baseline Terdahulu');
-        $schedPage->assertSee('Snapshot Sebelum CR');
+        $schedPage->assertInertia(function (Assert $page) {
+            $page->component('Schedules/Index')
+                ->has('scheduleVersions', 3);
+
+            $versions = collect($page->toArray()['props']['scheduleVersions']);
+            $badges = $versions->pluck('status_badge.text')->implode(' | ');
+            $this->assertStringContainsString('Baseline Aktif', $badges);
+            $this->assertStringContainsString('Baseline Terdahulu', $badges);
+            $this->assertStringContainsString('Snapshot Sebelum CR', $badges);
+        });
     }
 
     public function test_cr_submission_and_po_rejection_leaves_task_untouched(): void
@@ -372,6 +396,7 @@ class TaskAndMilestoneManagementTest extends TestCase
         $this->actingAs($this->anggota1)->post(route('change_requests.store', $this->project), [
             'type' => 'schedule',
             'reason' => 'Ingin menunda tenggat',
+            'attachment' => UploadedFile::fake()->create('Lampiran_CR.pdf', 100, 'application/pdf'),
             'target_type' => 'task',
             'target_id' => $this->task->id,
             'target_action' => 'edit',
@@ -409,6 +434,7 @@ class TaskAndMilestoneManagementTest extends TestCase
         $this->actingAs($this->pm)->post(route('change_requests.store', $this->project), [
             'type' => 'schedule',
             'reason' => 'Task ini sudah tidak relevan dengan kebutuhan klien',
+            'attachment' => UploadedFile::fake()->create('Lampiran_Hapus.pdf', 100, 'application/pdf'),
             'target_type' => 'task',
             'target_id' => $this->task->id,
             'target_action' => 'delete',
@@ -435,14 +461,23 @@ class TaskAndMilestoneManagementTest extends TestCase
 
     public function test_auto_baseline_on_award_and_duration_change_request_flow(): void
     {
-        // 1. Sebelum Baseline V1 dikunci, pengajuan CR jadwal/durasi ditolak
-        $blockedCrRes = $this->actingAs($this->pm)->post(route('change_requests.store', $this->project), [
+        // 1. Tanpa melampirkan dokumen pendukung -> Ditolak validasi attachment
+        $missingDocCrRes = $this->actingAs($this->pm)->post(route('change_requests.store', $this->project), [
             'type' => 'schedule',
-            'reason' => 'Ingin memperpanjang durasi sebelum baseline',
+            'reason' => 'Perpanjangan durasi tanpa dokumen pendukung',
             'proposed_duration' => 75,
         ]);
-        $blockedCrRes->assertSessionHas('error');
-        $this->assertDatabaseMissing('change_requests', [
+        $missingDocCrRes->assertSessionHasErrors('attachment');
+
+        // Tanpa perlu mengunci baseline terlebih dahulu, PM tetap dapat mengajukan CR perpanjangan durasi dengan dokumen pendukung
+        $unblockedCrRes = $this->actingAs($this->pm)->post(route('change_requests.store', $this->project), [
+            'type' => 'schedule',
+            'reason' => 'Perpanjangan durasi tanpa perlu lock baseline manual',
+            'attachment' => UploadedFile::fake()->create('Justifikasi_Durasi.pdf', 100, 'application/pdf'),
+            'proposed_duration' => 75,
+        ]);
+        $unblockedCrRes->assertSessionHas('success');
+        $this->assertDatabaseHas('change_requests', [
             'project_id' => $this->project->id,
             'type' => 'schedule',
         ]);
@@ -493,9 +528,9 @@ class TaskAndMilestoneManagementTest extends TestCase
         $durationCrRes = $this->actingAs($calonPm)->post(route('change_requests.store', $awardProject), [
             'type' => 'schedule',
             'reason' => 'Penambahan ruang lingkup membutuhkan perpanjangan durasi 15 hari',
+            'attachment' => UploadedFile::fake()->create('Adendum_Jadwal.pdf', 120, 'application/pdf'),
             'proposed_duration' => 25,
             'schedule_description' => 'Perpanjang durasi dari 10 hari menjadi 25 hari.',
-            'impact' => 'Target selesai bergeser +15 hari.',
         ]);
         $durationCrRes->assertRedirect();
         $durationCrRes->assertSessionHas('success');
@@ -540,6 +575,7 @@ class TaskAndMilestoneManagementTest extends TestCase
         $firstRes = $this->actingAs($this->pm)->post(route('change_requests.store', $this->project), [
             'type' => 'schedule',
             'reason' => 'Perubahan pertama',
+            'attachment' => UploadedFile::fake()->create('Lampiran_1.pdf', 100, 'application/pdf'),
             'target_type' => 'milestone',
             'target_id' => $this->milestone->id,
             'target_action' => 'edit',
@@ -552,6 +588,7 @@ class TaskAndMilestoneManagementTest extends TestCase
         $dupRes = $this->actingAs($this->pm)->post(route('change_requests.store', $this->project), [
             'type' => 'schedule',
             'reason' => 'Perubahan kedua saat masih pending',
+            'attachment' => UploadedFile::fake()->create('Lampiran_2.pdf', 100, 'application/pdf'),
             'target_type' => 'milestone',
             'target_id' => $this->milestone->id,
             'target_action' => 'edit',
@@ -598,7 +635,8 @@ class TaskAndMilestoneManagementTest extends TestCase
         // Tanpa mengisi proposed_duration secara manual -> backend otomatis menghitung 35 hari & target +35 hari!
         $crRes = $this->actingAs($this->pm)->post(route('change_requests.store', $project), [
             'type' => 'schedule',
-            'reason' => 'Penyesuaian jadwal integrasi API dan UAT',
+            'reason' => 'Penyesuaian jadwal integrasi API dan UAT — Geser M1 +5 hari dan M2 berakhir hari ke-35.',
+            'attachment' => UploadedFile::fake()->create('Surat_Perubahan_Jadwal.pdf', 150, 'application/pdf'),
             'milestone_changes' => [
                 $ms1->id => [
                     'start_date' => now()->toDateString(),
@@ -609,12 +647,12 @@ class TaskAndMilestoneManagementTest extends TestCase
                     'end_date' => now()->addDays(35)->toDateString(),
                 ],
             ],
-            'schedule_description' => 'Geser M1 +5 hari dan M2 berakhir hari ke-35.',
         ]);
         $crRes->assertRedirect();
         $crRes->assertSessionHas('success');
 
         $cr = \App\Models\ChangeRequest::where('project_id', $project->id)->firstOrFail();
+        $this->assertNotNull($cr->attachment_path);
         $this->assertCount(2, $cr->new_value['milestone_changes']);
         $this->assertEquals(35, $cr->new_value['estimated_duration']);
         $this->assertEquals(now()->addDays(35)->toDateString(), $cr->new_value['target_end_date']);
@@ -623,6 +661,7 @@ class TaskAndMilestoneManagementTest extends TestCase
         $conflictRes = $this->actingAs($this->pm)->post(route('change_requests.store', $project), [
             'type' => 'schedule',
             'reason' => 'Coba ubah M2 lagi',
+            'attachment' => UploadedFile::fake()->create('Konflik.pdf', 100, 'application/pdf'),
             'target_type' => 'milestone',
             'target_id' => $ms2->id,
             'target_action' => 'edit',
@@ -661,7 +700,53 @@ class TaskAndMilestoneManagementTest extends TestCase
 
         $showPage = $this->actingAs($this->po)->get(route('projects.show', $project));
         $showPage->assertOk();
-        $showPage->assertSee('Riwayat Baseline (3)');
-        $showPage->assertSee('Riwayat Baseline &amp; Snapshot Jadwal', false);
+        $showPage->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->has('scheduleVersions', 3)
+            ->where('scheduleVersions.0.is_baseline', true)
+        );
+    }
+
+    public function test_task_records_and_exposes_completed_at_timestamp(): void
+    {
+        $this->assertNull($this->task->completed_at);
+
+        // Selesaikan task via updateProgress 100% + lampiran bukti
+        $this->actingAs($this->anggota1)->post(route('tasks.update_progress', $this->task), [
+            'progress_percent' => 100,
+            'progress_notes' => 'Selesai dikerjakan sesuai spesifikasi.',
+            'attachment' => UploadedFile::fake()->create('bukti.png', 200, 'image/png'),
+        ])->assertRedirect();
+
+        $this->task->refresh();
+        $this->assertEquals('done', $this->task->status);
+        $this->assertNotNull($this->task->completed_at);
+
+        $expectedLabel = $this->task->completed_at->translatedFormat('d M Y H:i');
+
+        $schedulePage = $this->actingAs($this->pm)->get(route('schedules.index', $this->project));
+        $schedulePage->assertOk();
+        $schedulePage->assertInertia(fn (Assert $page) => $page
+            ->component('Schedules/Index')
+            ->where('tasks.0.completed_at_label', $expectedLabel)
+        );
+
+        // Kembalikan ke in_progress -> completed_at harus di-reset
+        $this->actingAs($this->anggota1)->post(route('tasks.update_status', $this->task), [
+            'status' => 'in_progress',
+        ])->assertRedirect();
+
+        $this->task->refresh();
+        $this->assertEquals('in_progress', $this->task->status);
+        $this->assertNull($this->task->completed_at);
+
+        // Tandai selesai kembali via updateStatus -> completed_at terisi kembali
+        $this->actingAs($this->anggota1)->post(route('tasks.update_status', $this->task), [
+            'status' => 'done',
+        ])->assertRedirect();
+
+        $this->task->refresh();
+        $this->assertEquals('done', $this->task->status);
+        $this->assertNotNull($this->task->completed_at);
     }
 }

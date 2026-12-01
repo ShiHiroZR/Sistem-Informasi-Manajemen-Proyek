@@ -69,6 +69,7 @@ Route::middleware('auth')->group(function () {
     // FASE 2: Penjadwalan & Task
     Route::get('/projects/{project}/schedules', [ScheduleController::class, 'index'])->name('schedules.index');
     Route::post('/projects/{project}/milestones', [ScheduleController::class, 'storeMilestone'])->name('milestones.store');
+    Route::post('/projects/{project}/milestones/reorder', [ScheduleController::class, 'reorderMilestones'])->name('milestones.reorder');
     Route::put('/milestones/{milestone}', [ScheduleController::class, 'updateMilestone'])->name('milestones.update');
     Route::delete('/milestones/{milestone}', [ScheduleController::class, 'destroyMilestone'])->name('milestones.destroy');
     Route::post('/projects/{project}/baseline', [ScheduleController::class, 'saveBaseline'])->name('schedules.save_baseline');

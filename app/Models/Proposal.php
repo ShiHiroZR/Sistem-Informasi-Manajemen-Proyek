@@ -49,7 +49,10 @@ class Proposal extends Model
 
     public function latestDocument(): MorphOne
     {
-        return $this->morphOne(DocumentVersion::class, 'documentable')->latestOfMany('version');
+        return $this->morphOne(DocumentVersion::class, 'documentable')->ofMany(
+            ['version' => 'max', 'id' => 'max'],
+            fn ($query) => $query->where('document_type', 'proposal')
+        );
     }
 
     public function approvals(): MorphMany

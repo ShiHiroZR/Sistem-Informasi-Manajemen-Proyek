@@ -12,6 +12,11 @@ class CommentController extends Controller
 {
     public function store(Request $request, Project $project)
     {
+        $user = Auth::user();
+        if ($user->id !== $project->po_id && !$project->isMemberOrPm($user->id) && !$user->isSuperAdmin()) {
+            abort(403, 'Akses ditolak: Hanya pihak yang terlibat dalam proyek ini yang dapat menambahkan diskusi.');
+        }
+
         $request->validate([
             'body' => 'required|string',
             'attachment' => 'nullable|file|max:10240',

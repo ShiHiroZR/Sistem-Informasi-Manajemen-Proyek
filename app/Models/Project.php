@@ -71,7 +71,27 @@ class Project extends Model
 
     public function milestones(): HasMany
     {
-        return $this->hasMany(Milestone::class)->orderBy('order')->orderBy('start_date');
+        return $this->hasMany(Milestone::class)->orderBy('order')->orderBy('start_date')->orderBy('end_date');
+    }
+
+    /**
+     * Urutkan ulang kolom `order` seluruh milestone proyek secara kronologis berdasarkan tanggal mulai pengerjaan.
+     */
+    public function sortMilestonesChronologically(): void
+    {
+        $ordered = $this->hasMany(Milestone::class)
+            ->orderBy('start_date')
+            ->orderBy('end_date')
+            ->orderBy('order')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($ordered as $idx => $ms) {
+            $newOrder = $idx + 1;
+            if ((int) $ms->order !== $newOrder) {
+                $ms->update(['order' => $newOrder]);
+            }
+        }
     }
 
     public function tasks(): HasMany
@@ -121,16 +141,18 @@ class Project extends Model
 
     public function latestCharterDocument()
     {
-        return $this->morphOne(DocumentVersion::class, 'documentable')
-            ->where('document_type', 'charter')
-            ->latestOfMany('version');
+        return $this->morphOne(DocumentVersion::class, 'documentable')->ofMany(
+            ['version' => 'max', 'id' => 'max'],
+            fn ($query) => $query->where('document_type', 'charter')
+        );
     }
 
     public function charterApproval()
     {
-        return $this->morphOne(Approval::class, 'approvable')
-            ->where('document_type', 'charter')
-            ->latestOfMany();
+        return $this->morphOne(Approval::class, 'approvable')->ofMany(
+            ['id' => 'max'],
+            fn ($query) => $query->where('document_type', 'charter')
+        );
     }
 
     public function bastDocuments()
@@ -140,16 +162,18 @@ class Project extends Model
 
     public function latestBastDocument()
     {
-        return $this->morphOne(DocumentVersion::class, 'documentable')
-            ->where('document_type', 'bast')
-            ->latestOfMany('version');
+        return $this->morphOne(DocumentVersion::class, 'documentable')->ofMany(
+            ['version' => 'max', 'id' => 'max'],
+            fn ($query) => $query->where('document_type', 'bast')
+        );
     }
 
     public function bastApproval()
     {
-        return $this->morphOne(Approval::class, 'approvable')
-            ->where('document_type', 'bast')
-            ->latestOfMany();
+        return $this->morphOne(Approval::class, 'approvable')->ofMany(
+            ['id' => 'max'],
+            fn ($query) => $query->where('document_type', 'bast')
+        );
     }
 
     public function isReadOnly(): bool
@@ -214,14 +238,20 @@ class Project extends Model
         // 1. Aksi untuk Project Manager (PM)
         if ($user && $user->id === $this->pm_id) {
             if ($this->status === 'on_going') {
-                // Tahap 1: Belum ada anggota tim yang diundang/didaftarkan -> Arahkan ke rekrut tim
-                if ($this->teamMembers()->count() === 0) {
+                // Tahap 1: Seluruh anggota tim yang dibutuhkan belum terisi (accepted) -> Arahkan ke rekrut tim
+                if ($this->isRecruitingTeam()) {
+                    $maxTeam = $this->maxTeamSize();
+                    $acceptedTeam = $this->acceptedTeamCount();
+                    $hint = $maxTeam !== null
+                        ? "Tahap 1: Lengkapi anggota tim ({$acceptedTeam}/{$maxTeam} terisi)"
+                        : 'Tahap 1: Rekrut user/anggota tim pengembang';
+
                     return [
                         'label' => '👥 Rekrut Anggota Tim',
                         'url' => route('projects.show', $this) . '#section-kontrak',
                         'stage' => 'rekrut_tim',
                         'class' => 'bg-brand-orange hover:bg-brand-orange-hover text-white shadow-xs',
-                        'hint' => 'Tahap 1: Rekrut user/anggota tim pengembang',
+                        'hint' => $hint,
                     ];
                 }
 
@@ -247,6 +277,16 @@ class Project extends Model
             }
 
             if ($this->status === 'handover') {
+                if (in_array($this->bastApproval?->status, ['revision', 'rejected'])) {
+                    return [
+                        'label' => '⚠️ Revisi Dokumen BAST',
+                        'url' => route('projects.show', $this) . '#section-bast',
+                        'stage' => 'handover',
+                        'class' => 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs',
+                        'hint' => 'PO meminta revisi BAST — lihat catatan & unggah ulang',
+                    ];
+                }
+
                 return [
                     'label' => '📄 Pantau Pengesahan BAST',
                     'url' => route('projects.show', $this) . '#section-bast',
@@ -606,6 +646,22 @@ class Project extends Model
         $max = $this->maxTeamSize();
 
         return $max !== null && $this->acceptedTeamCount() >= $max;
+    }
+
+    /**
+     * Cek apakah proyek masih berada pada tahap rekrutmen anggota tim.
+     * Jika kuota tim ditentukan oleh proposal pemenang, tahap ini selesai hanya setelah seluruh kuota terisi (accepted).
+     */
+    public function isRecruitingTeam(): bool
+    {
+        $max = $this->maxTeamSize();
+        $accepted = $this->acceptedTeamCount();
+
+        if ($max !== null) {
+            return $accepted < $max;
+        }
+
+        return $accepted === 0;
     }
 }
 

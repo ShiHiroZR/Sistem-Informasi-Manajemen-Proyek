@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProjectDraftManagementTest extends TestCase
@@ -27,8 +28,10 @@ class ProjectDraftManagementTest extends TestCase
 
         $response = $this->actingAs($po)->get(route('projects.edit', $project));
         $response->assertOk();
-        $response->assertSee('Edit Draf Proyek');
-        $response->assertSee('Draft Proyek Baru');
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Edit')
+            ->where('project.title', 'Draft Proyek Baru')
+        );
     }
 
     public function test_po_can_update_draft_project_and_keep_it_as_draft(): void

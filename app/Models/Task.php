@@ -23,6 +23,7 @@ class Task extends Model
         'attachment_path',
         'attachment_name',
         'attachment_uploaded_at',
+        'completed_at',
         'start_date',
         'end_date',
         'depends_on',
@@ -35,6 +36,7 @@ class Task extends Model
             'end_date' => 'date',
             'progress_percent' => 'integer',
             'attachment_uploaded_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 
@@ -45,8 +47,14 @@ class Task extends Model
         static::saving(function ($task) {
             if ($task->status === 'done') {
                 $task->attributes['progress_percent'] = 100;
+                if (empty($task->attributes['completed_at'])) {
+                    $task->completed_at = now();
+                }
             } elseif ($task->status === 'todo') {
                 $task->attributes['progress_percent'] = 0;
+                $task->completed_at = null;
+            } else {
+                $task->completed_at = null;
             }
         });
     }

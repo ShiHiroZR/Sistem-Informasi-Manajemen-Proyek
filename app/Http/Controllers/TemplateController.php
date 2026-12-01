@@ -7,6 +7,7 @@ use App\Models\DocumentTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 
 class TemplateController extends Controller
 {
@@ -17,8 +18,25 @@ class TemplateController extends Controller
             abort(403, 'Akses ditolak: Menu template dokumen hanya dapat diakses oleh Project Manager, Product Owner, atau Super Admin.');
         }
 
-        $templates = DocumentTemplate::with('uploader')->latest()->paginate(10);
-        return view('templates.index', compact('templates'));
+        $templates = DocumentTemplate::with('uploader')
+            ->latest()
+            ->paginate(10)
+            ->through(fn ($tpl) => [
+                'id' => $tpl->id,
+                'name' => $tpl->name,
+                'description' => $tpl->description,
+                'type' => $tpl->type,
+                'type_label' => $tpl->typeLabel(),
+                'file_size_kb' => round(($tpl->file_size ?? 0) / 1024, 1),
+                'uploaded_by' => $tpl->uploaded_by,
+                'uploader_name' => $tpl->uploader?->name ?? 'Sistem',
+                'can_delete' => $user->isSuperAdmin() || ($user->isPO() && $tpl->uploaded_by === $user->id),
+            ]);
+
+        return Inertia::render('Templates/Index', [
+            'templates' => $templates,
+            'canUpload' => $user->isSuperAdmin() || $user->isPO(),
+        ]);
     }
 
     public function store(Request $request)

@@ -9,6 +9,7 @@ use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class SmartActionAndTeamAvailabilityTest extends TestCase
@@ -40,9 +41,12 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         // Dashboard PM juga menampilkan tombol rekrut tim
         $dashRes = $this->actingAs($pm)->get(route('dashboard'));
         $dashRes->assertOk();
-        $dashRes->assertSee('Rekrut Anggota Tim');
+        $dashRes->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboards/Pm')
+            ->where('myLedProjects.0.smart_action.label', fn ($label) => str_contains($label, 'Rekrut Anggota Tim'))
+        );
 
-        // 2. TAHAP 2: PM mengundang anggota tim -> Tombol Pintar otomatis beralih ke Papan Kanban
+        // 2. TAHAP 2: PM baru mengundang anggota tim (belum disetujui) -> Tetap di Tahap Rekrut Tim
         $dummyKontrak = UploadedFile::fake()->create('Kontrak_Kerja.pdf', 100, 'application/pdf');
         $this->actingAs($pm)->post(route('team.invite', $project), [
             'user_id' => $timUser->id,
@@ -53,15 +57,21 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         $project->refresh();
         $this->assertEquals(1, $project->teamMembers()->count());
 
+        $actionStillRecruiting = $project->smartAction($pm);
+        $this->assertEquals('rekrut_tim', $actionStillRecruiting['stage']);
+
+        // Setelah anggota tim menyetujui undangan -> Tombol Pintar beralih ke Papan Kanban
+        $member = TeamMember::where('project_id', $project->id)->where('user_id', $timUser->id)->first();
+        $this->actingAs($timUser)->post(route('team.respond', $member), [
+            'response' => 'accepted',
+        ]);
+        $timUser->refresh();
+        $project->refresh();
+
         $actionStage2 = $project->smartAction($pm);
         $this->assertEquals('kanban', $actionStage2['stage']);
         $this->assertStringContainsString('Papan Jadwal & Kanban', $actionStage2['label']);
         $this->assertEquals(route('schedules.index', $project), $actionStage2['url']);
-
-        // Dashboard Anggota Tim juga langsung menampilkan tombol menuju Papan Kanban
-        $member = TeamMember::where('project_id', $project->id)->where('user_id', $timUser->id)->first();
-        $member->update(['status' => 'accepted']);
-        $timUser->refresh();
 
         $actionTim = $project->smartAction($timUser);
         $this->assertEquals('kanban', $actionTim['stage']);
@@ -69,7 +79,10 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
 
         $timDash = $this->actingAs($timUser)->get(route('dashboard'));
         $timDash->assertOk();
-        $timDash->assertSee('Papan Jadwal & Kanban');
+        $timDash->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboards/Tim')
+            ->where('activeMemberships.0.project.smart_action.label', fn ($label) => str_contains($label, 'Papan Jadwal & Kanban'))
+        );
 
         // 3. TAHAP 3: Progres proyek mencapai 100% -> Tombol Pintar PM beralih ke Serah Terima & BAST
         $milestone = Milestone::create([
@@ -152,8 +165,12 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         // Tampilan detail proyek 2 hanya menampilkan user yang tersedia di dropdown
         $showView = $this->actingAs($pm2)->get(route('projects.show', $project2));
         $showView->assertOk();
-        $showView->assertSee($freeStudent->name);
-        $showView->assertDontSee($busyStudent->name);
+        $showView->assertInertia(function (Assert $page) use ($freeStudent, $busyStudent) {
+            $page->component('Projects/Show');
+            $names = collect($page->toArray()['props']['availableUsersForTeam'])->pluck('name')->all();
+            $this->assertContains($freeStudent->name, $names);
+            $this->assertNotContains($busyStudent->name, $names);
+        });
 
         // Validasi Backend: Jika PM 2 memaksa mengundang busyStudent, request ditolak
         $dummyKontrak = UploadedFile::fake()->create('Kontrak_Paksa.pdf', 100, 'application/pdf');
@@ -243,7 +260,10 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         // 3. Halaman detail undangan Kandidat B menampilkan peringatan kuota sudah penuh
         $showInviteB = $this->actingAs($candidateB)->get(route('team.show_invite', $tmB));
         $showInviteB->assertOk();
-        $showInviteB->assertSee('Kuota Anggota Tim Proyek Sudah Penuh');
+        $showInviteB->assertInertia(fn (Assert $page) => $page
+            ->component('Team/Invite')
+            ->where('teamMember.project.is_team_full', true)
+        );
 
         // 4. Kandidat B mencoba menyetujui undangan setelah penuh -> Gagal & tidak masuk ke tim
         $acceptB = $this->actingAs($candidateB)->post(route('team.respond', $tmB), [
@@ -271,10 +291,13 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
             'user_id' => $candidateC->id,
         ]);
 
-        // 6. Tampilan detail proyek menampilkan kuota terpenuhi dan mengunci form undangan
+        // 6. Tampilan detail proyek menandai kuota terpenuhi dan mengunci form undangan
         $projectView = $this->actingAs($pm)->get(route('projects.show', $project));
         $projectView->assertOk();
-        $projectView->assertSee('Kuota Anggota Tim Sudah Terpenuhi');
+        $projectView->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('project.is_team_full', true)
+        );
     }
 
     public function test_active_dashboards_exclude_archived_selesai_projects()
@@ -356,17 +379,185 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         // Dashboard Tim hanya menampilkan proyek aktif & task aktif (bukan arsip selesai)
         $timDash = $this->actingAs($timUser)->get(route('dashboard'));
         $timDash->assertOk();
-        $timDash->assertViewIs('dashboards.tim');
-        $timDash->assertSee('Proyek Aktif Sekarang');
-        $timDash->assertSee('Task Proyek Aktif');
-        $timDash->assertDontSee('Proyek Arsip Lama');
-        $timDash->assertDontSee('Task Proyek Arsip');
+        $timDash->assertInertia(function (Assert $page) {
+            $page->component('Dashboards/Tim');
+            $props = $page->toArray()['props'];
+            $projTitles = collect($props['activeMemberships'])->pluck('project.title')->all();
+            $taskTitles = collect($props['myTasks'])->pluck('title')->all();
+            $this->assertContains('Proyek Aktif Sekarang', $projTitles);
+            $this->assertContains('Task Proyek Aktif', $taskTitles);
+            $this->assertNotContains('Proyek Arsip Lama', $projTitles);
+            $this->assertNotContains('Task Proyek Arsip', $taskTitles);
+        });
 
         // Dashboard PM juga hanya menampilkan proyek aktif yang sedang dipimpin
         $pmDash = $this->actingAs($pm)->get(route('dashboard'));
         $pmDash->assertOk();
-        $pmDash->assertViewIs('dashboards.pm');
-        $pmDash->assertSee('Proyek Aktif Sekarang');
-        $pmDash->assertDontSee('Proyek Arsip Lama');
+        $pmDash->assertInertia(function (Assert $page) {
+            $page->component('Dashboards/Pm');
+            $projTitles = collect($page->toArray()['props']['myLedProjects'])->pluck('title')->all();
+            $this->assertContains('Proyek Aktif Sekarang', $projTitles);
+            $this->assertNotContains('Proyek Arsip Lama', $projTitles);
+        });
+    }
+
+    public function test_smart_action_waits_until_full_team_quota_is_accepted(): void
+    {
+        $po = User::factory()->create(['role' => 'po']);
+        $pm = User::factory()->create(['role' => 'pm']);
+        $candidate1 = User::factory()->create(['role' => 'user']);
+        $candidate2 = User::factory()->create(['role' => 'user']);
+
+        $project = Project::create([
+            'title' => 'Proyek Kuota Tim 2 Orang',
+            'description' => 'Testing batas kuota tim penuh sebelum lanjut tahap',
+            'budget' => 15000000,
+            'estimated_duration' => 30,
+            'po_id' => $po->id,
+            'pm_id' => $pm->id,
+            'status' => 'on_going',
+        ]);
+
+        \App\Models\Proposal::create([
+            'project_id' => $project->id,
+            'pm_id' => $pm->id,
+            'offered_budget' => 15000000,
+            'offered_duration' => 30,
+            'team_size' => 2,
+            'status' => 'accepted',
+        ]);
+
+        // 0/2 -> rekrut_tim
+        $this->assertEquals('rekrut_tim', $project->smartAction($pm)['stage']);
+
+        // Invite kandidat 1 & kandidat 1 baru diundang (belum accept) -> tetap rekrut_tim
+        $dummyKontrak = UploadedFile::fake()->create('Kontrak1.pdf', 100, 'application/pdf');
+        $this->actingAs($pm)->post(route('team.invite', $project), [
+            'user_id' => $candidate1->id,
+            'role_in_project' => 'Frontend',
+            'contract_file' => $dummyKontrak,
+        ]);
+        $project->refresh();
+        $this->assertEquals('rekrut_tim', $project->smartAction($pm)['stage']);
+
+        // Kandidat 1 accept (1/2 terisi) -> HARUS TETAP rekrut_tim karena kuota 2 belum terpenuhi
+        $tm1 = TeamMember::where('project_id', $project->id)->where('user_id', $candidate1->id)->firstOrFail();
+        $this->actingAs($candidate1)->post(route('team.respond', $tm1), ['response' => 'accepted']);
+        $project->refresh();
+        $this->assertEquals('rekrut_tim', $project->smartAction($pm)['stage']);
+        $this->assertStringContainsString('1/2', $project->smartAction($pm)['hint']);
+
+        // Invite kandidat 2 -> masih 1/2 -> tetap rekrut_tim
+        $this->actingAs($pm)->post(route('team.invite', $project), [
+            'user_id' => $candidate2->id,
+            'role_in_project' => 'Backend',
+            'contract_file' => UploadedFile::fake()->create('Kontrak2.pdf', 100, 'application/pdf'),
+        ]);
+        $project->refresh();
+        $this->assertEquals('rekrut_tim', $project->smartAction($pm)['stage']);
+
+        // Kandidat 2 accept (2/2 terisi) -> BARU lanjut ke kanban
+        $tm2 = TeamMember::where('project_id', $project->id)->where('user_id', $candidate2->id)->firstOrFail();
+        $this->actingAs($candidate2)->post(route('team.respond', $tm2), ['response' => 'accepted']);
+        $project->refresh();
+        $this->assertEquals('kanban', $project->smartAction($pm)['stage']);
+    }
+
+    public function test_invited_and_uninvolved_or_rejected_bidders_cannot_view_internal_project_details(): void
+    {
+        $po = User::factory()->create(['role' => 'po']);
+        $pm = User::factory()->create(['role' => 'pm']);
+        $acceptedMember = User::factory()->create(['role' => 'tim']);
+        $invitedOnly = User::factory()->create(['role' => 'user']);
+        $rejectedBidder = User::factory()->create(['role' => 'user']);
+        $stranger = User::factory()->create(['role' => 'user']);
+
+        $project = Project::create([
+            'title' => 'Proyek Rahasia Internal',
+            'description' => 'Deskripsi publik proyek',
+            'budget' => 25000000,
+            'estimated_duration' => 40,
+            'po_id' => $po->id,
+            'pm_id' => $pm->id,
+            'status' => 'on_going',
+        ]);
+
+        TeamMember::create([
+            'project_id' => $project->id,
+            'user_id' => $acceptedMember->id,
+            'role_in_project' => 'Backend',
+            'status' => 'accepted',
+            'invited_at' => now(),
+            'responded_at' => now(),
+        ]);
+
+        $pendingInvite = TeamMember::create([
+            'project_id' => $project->id,
+            'user_id' => $invitedOnly->id,
+            'role_in_project' => 'QA',
+            'status' => 'invited',
+            'invited_at' => now(),
+        ]);
+
+        \App\Models\Proposal::create([
+            'project_id' => $project->id,
+            'pm_id' => $rejectedBidder->id,
+            'offered_budget' => 20000000,
+            'offered_duration' => 35,
+            'team_size' => 2,
+            'notes' => 'Proposal ditolak PO',
+            'status' => 'rejected',
+        ]);
+
+        $milestone = Milestone::create([
+            'project_id' => $project->id,
+            'title' => 'Milestone Internal Rahasia',
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addDays(15)->toDateString(),
+            'order' => 1,
+        ]);
+
+        // 1. User yang baru diinvite (belum accept) TIDAK BOLEH melihat detail proyek, jadwal, atau daftar proyek internal
+        $this->actingAs($invitedOnly)->get(route('projects.show', $project))->assertStatus(403);
+        $this->actingAs($invitedOnly)->get(route('schedules.index', $project))->assertStatus(403);
+        $this->actingAs($invitedOnly)->post(route('comments.store', $project), ['body' => 'Illegal comment'])->assertStatus(403);
+        $this->actingAs($invitedOnly)->get(route('projects.index'))
+            ->assertInertia(function (Assert $page) {
+                $page->component('Projects/Index');
+                $titles = collect($page->toArray()['props']['projects']['data'])->pluck('title')->all();
+                $this->assertNotContains('Proyek Rahasia Internal', $titles);
+            });
+        // Namun masih bisa membuka halaman undangan miliknya sendiri untuk menyetujui/menolak kontrak
+        $this->actingAs($invitedOnly)->get(route('team.show_invite', $pendingInvite))->assertOk();
+
+        // 2. Stranger sama sekali tidak boleh melihat detail proyek atau jadwal
+        $this->actingAs($stranger)->get(route('projects.show', $project))->assertStatus(403);
+        $this->actingAs($stranger)->get(route('schedules.index', $project))->assertStatus(403);
+
+        // 3. Pengaju proposal yang ditolak hanya boleh melihat detail proyek & status proposalnya, tanpa detail internal
+        $bidderView = $this->actingAs($rejectedBidder)->get(route('projects.show', $project));
+        $bidderView->assertOk();
+        $bidderView->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('project.title', 'Proyek Rahasia Internal')
+            ->where('permissions.is_involved', false)
+            ->where('permissions.show_full_tabs', false)
+            ->where('myProposal.status', 'rejected')
+            ->where('changeRequests', [])
+            ->where('project.team_members', [])
+            ->where('project.milestones', [])
+            ->where('project.comments', [])
+        );
+        $this->actingAs($rejectedBidder)->get(route('schedules.index', $project))->assertStatus(403);
+
+        // 4. Anggota tim resmi (accepted) dan PM melihat seluruh tab & jadwal
+        $this->actingAs($acceptedMember)->get(route('projects.show', $project))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Projects/Show')
+                ->where('permissions.is_involved', true)
+                ->where('permissions.show_full_tabs', true)
+            );
+        $this->actingAs($acceptedMember)->get(route('schedules.index', $project))->assertOk();
     }
 }

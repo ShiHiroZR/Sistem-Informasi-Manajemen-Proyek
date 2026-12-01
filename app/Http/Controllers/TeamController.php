@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class TeamController extends Controller
 {
@@ -129,8 +130,27 @@ class TeamController extends Controller
         }
 
         $teamMember->load(['project.po', 'project.pm', 'user']);
+        $project = $teamMember->project;
 
-        return view('team.invite', compact('teamMember'));
+        return Inertia::render('Team/Invite', [
+            'teamMember' => [
+                'id' => $teamMember->id,
+                'user_id' => $teamMember->user_id,
+                'role_in_project' => $teamMember->role_in_project,
+                'status' => $teamMember->status,
+                'contract_url' => $teamMember->contract_url,
+                'project' => [
+                    'id' => $project->id,
+                    'title' => $project->title,
+                    'description' => $project->description,
+                    'pm_name' => $project->pm?->name ?? '-',
+                    'po_name' => $project->po?->name ?? '-',
+                    'is_team_full' => $project->isTeamFull(),
+                    'max_team_size' => $project->maxTeamSize(),
+                    'accepted_team_count' => $project->acceptedTeamCount(),
+                ],
+            ],
+        ]);
     }
 
     /**

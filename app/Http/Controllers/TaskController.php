@@ -107,11 +107,6 @@ class TaskController extends Controller
             abort(403, 'Akses ditolak: Hanya penanggung jawab task ini, Project Manager, atau Super Admin yang dapat mengubah rincian task.');
         }
 
-        // Batasi edit langsung jika task sudah terikat dalam Baseline Aktif
-        if ($task->isTiedToBaseline() && !$user->isSuperAdmin()) {
-            return back()->with('error', 'Akses ditolak: Task ini telah terikat dalam Baseline Aktif. Perubahan rincian task wajib melalui persetujuan Product Owner (PO) via Permohonan Perubahan (Change Request).');
-        }
-
         $validated = $request->validate([
             'milestone_id' => 'required|exists:milestones,id',
             'title' => 'required|string|max:255',
@@ -207,11 +202,6 @@ class TaskController extends Controller
             abort(403, 'Akses ditolak: Hanya penanggung jawab task ini, Project Manager, atau Super Admin yang dapat menghapus task.');
         }
 
-        // Batasi hapus langsung jika task sudah terikat dalam Baseline Aktif
-        if ($task->isTiedToBaseline() && !$user->isSuperAdmin()) {
-            return back()->with('error', 'Akses ditolak: Task ini telah terikat dalam Baseline Aktif. Penghapusan task wajib melalui persetujuan Product Owner (PO) via Permohonan Perubahan (Change Request).');
-        }
-
         // Hapus file lampiran jika ada
         if ($task->attachment_path) {
             Storage::disk('public')->delete($task->attachment_path);
@@ -256,6 +246,10 @@ class TaskController extends Controller
 
         $oldStatus = $task->status;
         $newStatus = $validated['status'];
+
+        if ($newStatus === 'done' && !$task->hasAttachment()) {
+            return back()->with('error', "Task '{$task->title}' belum dapat ditandai selesai. Harap lampirkan bukti pengerjaan terlebih dahulu melalui menu Detail & Bukti.");
+        }
 
         $updateData = ['status' => $newStatus];
 
@@ -306,6 +300,12 @@ class TaskController extends Controller
             'progress_notes' => 'nullable|string',
             'attachment' => 'nullable|file|max:25600', // max 25MB
         ]);
+
+        if ((int) $validated['progress_percent'] >= 100 && !$task->hasAttachment() && !$request->hasFile('attachment')) {
+            return back()->withErrors([
+                'attachment' => 'Lampirkan file bukti pengerjaan terlebih dahulu sebelum menyelesaikan task (100%).',
+            ])->withInput();
+        }
 
         $task->progress_percent = $validated['progress_percent'];
         if (isset($validated['progress_notes'])) {

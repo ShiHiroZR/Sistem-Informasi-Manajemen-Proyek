@@ -9,38 +9,36 @@ use App\Models\Project;
 use App\Models\Proposal;
 use App\Models\User;
 use App\Services\ApprovalService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 
 class ProjectController extends Controller
 {
     public function __construct(
         protected ApprovalService $approvalService
     ) {}
+
     public function index(Request $request)
     {
         $user = Auth::user();
         $query = Project::with(['po', 'pm', 'proposals', 'teamMembers'])->latest();
 
-        // Filter berdasarkan status jika ada
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        // Filter pencarian judul
         if ($request->filled('search')) {
             $query->where('title', 'like', '%' . $request->search . '%');
         }
 
-        // Restriksi tampilan sesuai role jika diperlukan
         if ($user->isPO()) {
-            // PO melihat proyek yang ia buat atau open bidding
             $query->where(function ($q) use ($user) {
                 $q->where('po_id', $user->id)
                   ->orWhere('status', 'open_bidding');
             });
         } elseif ($user->isPM()) {
-            // PM melihat proyek yang open bidding atau yang ia pegang/ikuti
             $query->where(function ($q) use ($user) {
                 $q->where('status', 'open_bidding')
                   ->orWhere('pm_id', $user->id)
@@ -49,35 +47,85 @@ class ProjectController extends Controller
                   });
             });
         } elseif ($user->isTim()) {
-            // Anggota tim melihat proyek tempat mereka tergabung atau open bidding
             $query->where(function ($q) use ($user) {
                 $q->where('status', 'open_bidding')
                   ->orWhereHas('teamMembers', function ($t) use ($user) {
-                      $t->where('user_id', $user->id);
+                      $t->where('user_id', $user->id)->where('status', 'accepted');
                   });
             });
         } elseif ($user->isUser()) {
-            // User biasa (Mahasiswa) melihat open bidding, proyek tempat dia submit proposal, atau undangan tim
             $query->where(function ($q) use ($user) {
                 $q->where('status', 'open_bidding')
                   ->orWhereHas('proposals', function ($p) use ($user) {
                       $p->where('pm_id', $user->id);
                   })
                   ->orWhereHas('teamMembers', function ($t) use ($user) {
-                      $t->where('user_id', $user->id);
+                      $t->where('user_id', $user->id)->where('status', 'accepted');
                   });
             });
         }
 
-        $projects = $query->paginate(9)->withQueryString();
+        $projects = $query->paginate(9)
+            ->withQueryString()
+            ->through(function ($proj) use ($user) {
+                $isInvolved = $user->isSuperAdmin() || $user->id === $proj->po_id || $proj->isMemberOrPm($user->id);
+                $daysLeft = $proj->target_end_date
+                    ? (int) now()->startOfDay()->diffInDays($proj->target_end_date->copy()->startOfDay(), false)
+                    : null;
+                $bidDaysLeft = ($proj->status === 'open_bidding' && $proj->bidding_deadline)
+                    ? (int) now()->startOfDay()->diffInDays($proj->bidding_deadline->copy()->startOfDay(), false)
+                    : null;
 
-        return view('projects.index', compact('projects'));
+                return [
+                    'id' => $proj->id,
+                    'title' => $proj->title,
+                    'description' => $proj->description,
+                    'status' => $proj->status,
+                    'status_badge' => $proj->statusBadge(),
+                    'budget' => (float) $proj->budget,
+                    'estimated_duration' => (int) $proj->estimated_duration,
+                    'po_name' => $proj->po?->name ?? '-',
+                    'pm_name' => $proj->pm?->name ?? 'Belum Ditentukan',
+                    'target_end_date_label' => $proj->target_end_date?->translatedFormat('d M Y'),
+                    'days_left' => $daysLeft,
+                    'is_terminal' => in_array($proj->status, ['selesai', 'cancelled']),
+                    'bidding_deadline_label' => $proj->bidding_deadline?->translatedFormat('d M Y'),
+                    'bid_days_left' => $bidDaysLeft,
+                    'is_involved' => $isInvolved,
+                    'overall_progress' => $isInvolved ? (float) $proj->calculateOverallProgress() : 0.0,
+                    'smart_action' => $proj->smartAction($user),
+                    'can_edit_draft' => $proj->status === 'draft' && ($user->id === $proj->po_id || $user->isSuperAdmin()),
+                    'can_delete_draft' => $proj->status === 'draft' && ($user->id === $proj->po_id || $user->isSuperAdmin()),
+                    'can_superadmin_delete' => $user->isSuperAdmin() && $proj->status !== 'draft',
+                ];
+            });
+
+        return Inertia::render('Projects/Index', [
+            'projects' => $projects,
+            'filters' => [
+                'search' => $request->input('search', ''),
+                'status' => $request->input('status', ''),
+            ],
+            'canCreate' => $user->isPO() || $user->isSuperAdmin(),
+        ]);
     }
 
     public function create()
     {
-        $templates = DocumentTemplate::where('type', 'proposal')->where('is_active', true)->get();
-        return view('projects.create', compact('templates'));
+        $templates = DocumentTemplate::where('type', 'proposal')
+            ->where('is_active', true)
+            ->get(['id', 'name', 'original_name'])
+            ->map(fn ($t) => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'original_name' => $t->original_name,
+            ])
+            ->values()
+            ->all();
+
+        return Inertia::render('Projects/Create', [
+            'templates' => $templates,
+        ]);
     }
 
     public function store(Request $request)
@@ -166,8 +214,36 @@ class ProjectController extends Controller
                 ->with('error', 'Hanya proyek berstatus draf yang dapat diedit.');
         }
 
-        $templates = DocumentTemplate::where('type', 'proposal')->where('is_active', true)->get();
-        return view('projects.edit', compact('project', 'templates'));
+        $templates = DocumentTemplate::where('type', 'proposal')
+            ->where('is_active', true)
+            ->get(['id', 'name', 'original_name'])
+            ->map(fn ($t) => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'original_name' => $t->original_name,
+            ])
+            ->values()
+            ->all();
+
+        $project->load('template');
+
+        return Inertia::render('Projects/Edit', [
+            'project' => [
+                'id' => $project->id,
+                'title' => $project->title,
+                'description' => $project->description,
+                'requirements' => $project->requirements ?? '',
+                'target_end_date' => $project->target_end_date?->format('Y-m-d') ?? '',
+                'bidding_deadline' => $project->bidding_deadline?->format('Y-m-d\TH:i') ?? '',
+                'template_id' => $project->template_id ? (string) $project->template_id : '',
+                'template' => $project->template ? [
+                    'id' => $project->template->id,
+                    'name' => $project->template->name,
+                    'original_name' => $project->template->original_name,
+                ] : null,
+            ],
+            'templates' => $templates,
+        ]);
     }
 
     public function update(Request $request, Project $project)
@@ -257,49 +333,326 @@ class ProjectController extends Controller
     public function show(Project $project)
     {
         $user = Auth::user();
+        $isPrivileged = $user->isSuperAdmin() || $user->id === $project->po_id;
+        $isInvolved = $isPrivileged || $project->isMemberOrPm($user->id);
+        $hasSubmittedProposal = $project->proposals()->where('pm_id', $user->id)->exists();
 
-        // Load relasi lengkap
+        if ($project->status === 'draft' && !$isPrivileged) {
+            abort(403, 'Akses ditolak: Draf proyek hanya dapat diakses oleh Product Owner atau Super Admin.');
+        }
+
+        if ($project->status !== 'open_bidding' && !$isInvolved && !$hasSubmittedProposal) {
+            abort(403, 'Akses ditolak: Hanya pihak yang terlibat secara aktif dalam proyek ini yang dapat melihat detail proyek.');
+        }
+
+        // Load relasi sesuai keterlibatan user
         $project->load([
             'po',
             'pm',
             'template',
-            'milestones.tasks.assignee',
-            'tasks.assignee',
-            'teamMembers.user',
-            'changeRequests.requester',
-            'changeRequests.reviewer',
-            'budgetHistories.creator',
-            'comments.user',
-            'scheduleVersions.creator',
-            'documents.uploader',
-            'approvals.reviewer',
         ]);
+
+        if ($isInvolved) {
+            $project->load([
+                'milestones.tasks.assignee',
+                'tasks.assignee',
+                'teamMembers.user',
+                'changeRequests.requester',
+                'changeRequests.reviewer',
+                'budgetHistories.creator',
+                'comments.user',
+                'scheduleVersions.creator',
+                'documents.uploader',
+                'approvals.reviewer',
+            ]);
+        }
 
         // Proposal PRIVAT:
         // Jika PO atau Superadmin: lihat semua proposal
         // Selain itu (PM, Tim, User): hanya lihat proposal miliknya sendiri jika pernah mengajukan
-        $proposalsQuery = $project->proposals()->with(['pm', 'latestDocument', 'latestApproval']);
-        if (!$user->isPO() && !$user->isSuperAdmin()) {
+        $proposalsQuery = $project->proposals()->with(['pm', 'latestDocument', 'latestApproval', 'documents']);
+        if (!$isPrivileged) {
             $proposalsQuery->where('pm_id', $user->id);
         }
         $proposals = $proposalsQuery->get();
 
         // Template dokumen default untuk referensi unduhan
         $charterTemplate = DocumentTemplate::where('type', 'charter')->where('is_active', true)->first();
-        $kontrakTemplate = DocumentTemplate::where('type', 'kontrak')->where('is_active', true)->first();
-        $bastTemplate = DocumentTemplate::where('type', 'bast')->where('is_active', true)->first();
+        $kontrakTemplate = $isInvolved ? DocumentTemplate::where('type', 'kontrak')->where('is_active', true)->first() : null;
+        $bastTemplate = $isInvolved ? DocumentTemplate::where('type', 'bast')->where('is_active', true)->first() : null;
+        $allProposalTpls = $isPrivileged
+            ? DocumentTemplate::where('type', 'proposal')->where('is_active', true)->get()
+            : collect();
 
-        // Daftar calon anggota tim untuk dropdown invite (hanya user yang available / tidak sedang aktif di proyek lain)
-        $availableUsersForTeam = User::getAvailableForTeam($project);
+        // Daftar calon anggota tim untuk dropdown invite (hanya untuk PM / Super Admin)
+        $availableUsersForTeam = ($user->id === $project->pm_id || $user->isSuperAdmin())
+            ? User::getAvailableForTeam($project)->map(fn ($au) => [
+                'id' => $au->id,
+                'name' => $au->name,
+                'email' => $au->email,
+                'role_label' => $au->roleLabel(),
+            ])->values()->all()
+            : [];
 
-        return view('projects.show', compact(
-            'project',
-            'proposals',
-            'charterTemplate',
-            'kontrakTemplate',
-            'bastTemplate',
-            'availableUsersForTeam'
-        ));
+        $overallProgress = $isInvolved ? (float) $project->calculateOverallProgress() : 0.0;
+        $isBiddingOpen = $project->status === 'open_bidding';
+        $isProjectMemberOrPm = $project->isMemberOrPm($user->id);
+        $showFullTabs = $isInvolved && (!$isBiddingOpen || $isPrivileged);
+
+        $formatProposal = function ($prop) {
+            $milestonesData = collect($prop->milestones_data ?? [])->map(fn ($ms) => [
+                'title' => $ms['title'] ?? '',
+                'description' => $ms['description'] ?? null,
+                'start_date' => $ms['start_date'] ?? null,
+                'end_date' => $ms['end_date'] ?? null,
+                'date_range_label' => (!empty($ms['start_date']) && !empty($ms['end_date']))
+                    ? Carbon::parse($ms['start_date'])->translatedFormat('d M') . ' s/d ' . Carbon::parse($ms['end_date'])->translatedFormat('d M Y')
+                    : '-',
+            ])->values()->all();
+
+            return [
+                'id' => $prop->id,
+                'pm_id' => $prop->pm_id,
+                'pm_name' => $prop->pm?->name ?? '-',
+                'pm_email' => $prop->pm?->email ?? '-',
+                'status' => $prop->status,
+                'score' => $prop->score,
+                'offered_budget' => (float) $prop->offered_budget,
+                'offered_duration' => (int) $prop->offered_duration,
+                'team_size' => (int) $prop->team_size,
+                'notes' => $prop->notes,
+                'created_at_label' => $prop->created_at?->translatedFormat('d M Y, H:i'),
+                'latest_document_version' => $prop->latestDocument?->version ?? 1,
+                'documents' => $prop->documents->map(fn ($d) => [
+                    'id' => $d->id,
+                    'document_type' => $d->document_type,
+                    'version' => $d->version,
+                    'original_name' => $d->original_name,
+                ])->values()->all(),
+                'milestones_data' => $milestonesData,
+            ];
+        };
+
+        $serializedProposals = $proposals->map($formatProposal)->values()->all();
+        $myProposal = $proposals->firstWhere('pm_id', $user->id);
+        $serializedMyProposal = $myProposal ? $formatProposal($myProposal) : null;
+
+        $projDaysLeft = $project->target_end_date
+            ? (int) now()->startOfDay()->diffInDays($project->target_end_date->copy()->startOfDay(), false)
+            : null;
+        $maxDaysUntilTarget = $project->target_end_date
+            ? max(1, (int) now()->startOfDay()->diffInDays($project->target_end_date->copy()->startOfDay(), false))
+            : null;
+
+        $headerAction = ($project->status !== 'open_bidding' && $isInvolved)
+            ? $project->smartAction($user)
+            : null;
+
+        $activeDocSection = 'bast';
+        if (in_array($project->status, ['draft', 'open_bidding', 'closed'])) {
+            $activeDocSection = 'proposal';
+        } elseif (in_array($project->status, ['awarded', 'planning']) || ($project->charterApproval?->status !== 'approved' && $project->status === 'on_going')) {
+            $activeDocSection = 'charter';
+        } elseif ($project->status === 'on_going' && $overallProgress < 100) {
+            $activeDocSection = 'kontrak';
+        }
+
+        $activeBaseline = $isInvolved ? $project->activeBaseline() : null;
+        $scheduleVersions = $isInvolved
+            ? $project->scheduleVersions->sortByDesc('version')->values()->map(function ($sv) {
+                $snapshot = is_array($sv->snapshot) ? $sv->snapshot : [];
+                $tasksCount = 0;
+                foreach ($snapshot as $msSnap) {
+                    if (!empty($msSnap['tasks']) && is_array($msSnap['tasks'])) {
+                        $tasksCount += count($msSnap['tasks']);
+                    }
+                }
+                return [
+                    'id' => $sv->id,
+                    'version' => (int) $sv->version,
+                    'label' => $sv->label,
+                    'notes' => $sv->notes,
+                    'is_baseline' => (bool) $sv->is_baseline,
+                    'status_badge' => $sv->statusBadge(),
+                    'creator_name' => $sv->creator?->name,
+                    'created_at_label' => $sv->created_at?->translatedFormat('d M Y H:i'),
+                    'milestones_count' => count($snapshot),
+                    'tasks_count' => $tasksCount,
+                    'snapshot' => $snapshot,
+                ];
+            })->all()
+            : [];
+
+        $changeRequests = $isInvolved
+            ? $project->changeRequests->map(function ($cr) {
+                $assigneeName = null;
+                if (!empty($cr->new_value['assigned_to'])) {
+                    $assigneeName = User::find($cr->new_value['assigned_to'])?->name;
+                }
+                $milestoneChanges = collect($cr->new_value['milestone_changes'] ?? [])->map(fn ($mc) => [
+                    'title' => $mc['title'] ?? 'Milestone',
+                    'old_range' => (!empty($mc['old_start_date']) && !empty($mc['old_end_date']))
+                        ? Carbon::parse($mc['old_start_date'])->translatedFormat('d M Y') . ' s/d ' . Carbon::parse($mc['old_end_date'])->translatedFormat('d M Y')
+                        : '-',
+                    'new_range' => (!empty($mc['start_date']) && !empty($mc['end_date']))
+                        ? Carbon::parse($mc['start_date'])->translatedFormat('d M Y') . ' s/d ' . Carbon::parse($mc['end_date'])->translatedFormat('d M Y')
+                        : '-',
+                ])->values()->all();
+
+                return [
+                    'id' => $cr->id,
+                    'type' => $cr->type,
+                    'status' => $cr->status,
+                    'reason' => $cr->reason,
+                    'change_kind' => $cr->change_kind,
+                    'amount' => (float) $cr->amount,
+                    'old_value' => $cr->old_value,
+                    'new_value' => $cr->new_value,
+                    'old_budget' => (float) ($cr->old_value['budget'] ?? 0),
+                    'new_budget' => (float) ($cr->new_value['budget'] ?? 0),
+                    'target_type' => $cr->new_value['target_type'] ?? null,
+                    'target_title' => $cr->old_value['title'] ?? ($cr->new_value['title'] ?? '-'),
+                    'target_action' => $cr->new_value['target_action'] ?? 'edit',
+                    'target_new_title' => $cr->new_value['title'] ?? '-',
+                    'target_range' => (!empty($cr->new_value['start_date']) && !empty($cr->new_value['end_date']))
+                        ? Carbon::parse($cr->new_value['start_date'])->translatedFormat('d M Y') . ' s/d ' . Carbon::parse($cr->new_value['end_date'])->translatedFormat('d M Y')
+                        : '-',
+                    'target_assignee_name' => $assigneeName,
+                    'target_description' => $cr->new_value['description'] ?? null,
+                    'milestone_changes' => $milestoneChanges,
+                    'old_duration' => (int) ($cr->old_value['estimated_duration'] ?? 0),
+                    'new_duration' => (int) ($cr->new_value['estimated_duration'] ?? 0),
+                    'old_target_end_label' => !empty($cr->old_value['target_end_date'])
+                        ? Carbon::parse($cr->old_value['target_end_date'])->translatedFormat('d M Y')
+                        : '-',
+                    'new_target_end_label' => !empty($cr->new_value['target_end_date'])
+                        ? Carbon::parse($cr->new_value['target_end_date'])->translatedFormat('d M Y')
+                        : '-',
+                    'description_note' => $cr->new_value['description'] ?? null,
+                    'impact_note' => $cr->new_value['impact'] ?? null,
+                    'requester_name' => $cr->requester?->name ?? '-',
+                    'created_at_label' => $cr->created_at?->translatedFormat('d M Y, H:i'),
+                    'attachment_url' => $cr->attachment_url,
+                    'review_notes' => $cr->review_notes,
+                ];
+            })->values()->all()
+            : [];
+
+        $formatApproval = fn ($app) => $app ? [
+            'status' => $app->status,
+            'status_badge' => $app->statusBadge(),
+            'notes' => $app->notes,
+            'reviewer_name' => $app->reviewer?->name,
+            'reviewed_at_label' => $app->reviewed_at?->translatedFormat('d M Y, H:i'),
+        ] : null;
+
+        $formatDoc = fn ($doc) => $doc ? [
+            'id' => $doc->id,
+            'version' => $doc->version,
+            'original_name' => $doc->original_name,
+            'created_at_label' => $doc->created_at?->translatedFormat('d M Y, H:i'),
+        ] : null;
+
+        return Inertia::render('Projects/Show', [
+            'project' => [
+                'id' => $project->id,
+                'title' => $project->title,
+                'description' => $project->description,
+                'requirements' => $project->requirements,
+                'status' => $project->status,
+                'status_badge' => $project->statusBadge(),
+                'budget' => (float) $project->budget,
+                'estimated_duration' => (int) $project->estimated_duration,
+                'target_end_date' => $project->target_end_date?->format('Y-m-d'),
+                'target_end_date_label' => $project->target_end_date?->translatedFormat('d M Y'),
+                'days_left' => $projDaysLeft,
+                'max_days_until_target' => $maxDaysUntilTarget,
+                'bidding_deadline_label' => $project->bidding_deadline?->translatedFormat('d M Y, H:i'),
+                'is_read_only' => $project->isReadOnly(),
+                'is_recruiting_team' => $isInvolved ? $project->isRecruitingTeam() : false,
+                'is_team_full' => $isInvolved ? $project->isTeamFull() : false,
+                'max_team_size' => $isInvolved ? $project->maxTeamSize() : null,
+                'accepted_team_count' => $isInvolved ? $project->acceptedTeamCount() : 0,
+                'pending_invite_count' => $isInvolved ? $project->pendingInviteCount() : 0,
+                'overall_progress' => $overallProgress,
+                'po' => [
+                    'id' => $project->po?->id,
+                    'name' => $project->po?->name ?? '-',
+                    'email' => $project->po?->email ?? '-',
+                ],
+                'pm' => ($isInvolved && $project->pm) ? [
+                    'id' => $project->pm->id,
+                    'name' => $project->pm->name,
+                    'email' => $project->pm->email,
+                ] : null,
+                'template' => $project->template ? [
+                    'id' => $project->template->id,
+                    'name' => $project->template->name,
+                    'original_name' => $project->template->original_name,
+                ] : null,
+                'charter_approval' => $isInvolved ? $formatApproval($project->charterApproval) : null,
+                'latest_charter_document' => $isInvolved ? $formatDoc($project->latestCharterDocument) : null,
+                'charter_documents' => $isInvolved ? $project->charterDocuments->map($formatDoc)->values()->all() : [],
+                'bast_approval' => $isInvolved ? $formatApproval($project->bastApproval) : null,
+                'latest_bast_document' => $isInvolved ? $formatDoc($project->latestBastDocument) : null,
+                'bast_documents' => $isInvolved ? $project->bastDocuments->map($formatDoc)->values()->all() : [],
+                'team_members' => $isInvolved ? $project->teamMembers->map(fn ($tm) => [
+                    'id' => $tm->id,
+                    'user_id' => $tm->user_id,
+                    'user_name' => $tm->user?->name ?? '-',
+                    'user_email' => $tm->user?->email ?? '-',
+                    'role_in_project' => $tm->role_in_project,
+                    'status' => $tm->status,
+                    'contract_url' => $tm->contract_url,
+                ])->values()->all() : [],
+                'milestones' => $isInvolved ? $project->milestones->map(fn ($ms) => [
+                    'id' => $ms->id,
+                    'title' => $ms->title,
+                    'start_date' => $ms->start_date?->format('Y-m-d') ?? '',
+                    'end_date' => $ms->end_date?->format('Y-m-d') ?? '',
+                    'start_date_label' => $ms->start_date?->translatedFormat('d M Y') ?? '-',
+                    'end_date_label' => $ms->end_date?->translatedFormat('d M Y') ?? '-',
+                    'end_date_full_label' => $ms->end_date?->translatedFormat('d F Y') ?? '-',
+                    'tasks_count' => $ms->tasks->count(),
+                    'progress' => (float) $ms->calculateProgress(),
+                ])->values()->all() : [],
+                'comments' => $isInvolved ? $project->comments->map(fn ($c) => [
+                    'id' => $c->id,
+                    'user_name' => $c->user?->name ?? '-',
+                    'user_role_label' => $c->user?->roleLabel() ?? '-',
+                    'body' => $c->body,
+                    'created_at_human' => $c->created_at?->diffForHumans(),
+                    'attachment_url' => $c->attachment_url,
+                    'attachment_name' => $c->attachment_name,
+                ])->values()->all() : [],
+            ],
+            'proposals' => $serializedProposals,
+            'myProposal' => $serializedMyProposal,
+            'changeRequests' => $changeRequests,
+            'scheduleVersions' => $scheduleVersions,
+            'activeBaselineLabel' => $activeBaseline?->label,
+            'activeDocSection' => $activeDocSection,
+            'headerAction' => $headerAction,
+            'charterTemplate' => $charterTemplate ? ['id' => $charterTemplate->id, 'name' => $charterTemplate->name] : null,
+            'kontrakTemplate' => $kontrakTemplate ? ['id' => $kontrakTemplate->id, 'name' => $kontrakTemplate->name] : null,
+            'bastTemplate' => $bastTemplate ? ['id' => $bastTemplate->id, 'name' => $bastTemplate->name] : null,
+            'allProposalTemplates' => $allProposalTpls->map(fn ($t) => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'original_name' => $t->original_name,
+            ])->values()->all(),
+            'availableUsersForTeam' => $availableUsersForTeam,
+            'permissions' => [
+                'is_privileged' => $isPrivileged,
+                'is_involved' => $isInvolved,
+                'is_member_or_pm' => $isProjectMemberOrPm,
+                'show_full_tabs' => $showFullTabs,
+                'is_pm' => $user->id === $project->pm_id,
+                'is_po' => $user->isPO(),
+                'is_superadmin' => $user->isSuperAdmin(),
+                'can_submit_bidding' => $user->canSubmitBidding($project),
+            ],
+        ]);
     }
 
     public function openBidding(Project $project)
@@ -397,6 +750,8 @@ class ProjectController extends Controller
                         'progress' => 0,
                     ]);
                 }
+
+                $project->sortMilestonesChronologically();
 
                 // Auto-create Baseline V1 setelah milestone diadopsi
                 $this->createAutoBaselineV1($project, $winnerUser);

@@ -48,7 +48,7 @@ class ChangeRequestController extends Controller
             // Field khusus perubahan dana
             'amount' => 'nullable|required_if:type,budget|numeric|min:1',
             'change_kind' => 'nullable|required_if:type,budget|in:tambah,kurang',
-            'attachment' => 'nullable|file|mimes:pdf,doc,docx,jpg,png|max:10240',
+            'attachment' => 'required|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
             // Field perubahan jadwal, durasi & milestone gabungan
             'proposed_duration' => 'nullable|integer|min:1|max:3650',
             'proposed_target_end_date' => 'nullable|date',
@@ -75,15 +75,6 @@ class ChangeRequestController extends Controller
                     'target_end_date' => 'Tanggal selesai usulan tidak boleh lebih awal dari tanggal mulai usulan.',
                 ])->withInput();
             }
-        }
-
-        if ($validated['type'] === 'schedule' && !$project->hasBaseline()) {
-            return $this->redirectAfterAction(
-                $request,
-                $project,
-                'error',
-                'Permohonan perubahan jadwal atau durasi pengerjaan hanya dapat diajukan setelah Baseline V1 dikunci.'
-            );
         }
 
         // Cek jika sudah ada CR pending untuk target yang sama (termasuk dari CR gabungan milestone)
@@ -590,7 +581,7 @@ class ChangeRequestController extends Controller
                 'estimated_duration' => $effectiveDuration,
                 'target_end_date' => $effectiveTargetEnd,
                 'milestone_changes' => $changedMilestones,
-                'description' => $validated['schedule_description'] ?? $validated['reason'],
+                'description' => $validated['schedule_description'] ?? null,
                 'impact' => $validated['impact'] ?? null,
             ],
         ];

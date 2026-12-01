@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class EndToEndProjectFlowTest extends TestCase
@@ -194,7 +195,14 @@ class EndToEndProjectFlowTest extends TestCase
         ]);
         $poForbidden->assertStatus(403);
 
-        // Tim update status task menjadi done
+        // Tim melampirkan bukti pengerjaan lalu update status task menjadi done
+        $proofFile = UploadedFile::fake()->create('bukti_desain_db.png', 200, 'image/png');
+        $this->actingAs($userBiasa)->post(route('tasks.update_progress', $task), [
+            'progress_percent' => 80,
+            'progress_notes' => 'Skema database sudah selesai.',
+            'attachment' => $proofFile,
+        ])->assertRedirect();
+
         $timUpdate = $this->actingAs($userBiasa)->post(route('tasks.update_status', $task), [
             'status' => 'done',
         ]);
@@ -209,13 +217,22 @@ class EndToEndProjectFlowTest extends TestCase
         $this->assertEquals(100.0, $project->calculateOverallProgress());
 
         // -------------------------------------------------------------
-        // LANGKAH 9: PM Request Perubahan Dana -> PO Setujui
+        // LANGKAH 9: PM Request Perubahan Dana (Wajib Lampiran) -> PO Setujui
         // -------------------------------------------------------------
+        $crFailNoFile = $this->actingAs($pm)->post(route('change_requests.store', $project), [
+            'type' => 'budget',
+            'reason' => 'Kenaikan harga komponen mikrokontroler impor',
+            'change_kind' => 'tambah',
+            'amount' => 3000000,
+        ]);
+        $crFailNoFile->assertSessionHasErrors('attachment');
+
         $crResponse = $this->actingAs($pm)->post(route('change_requests.store', $project), [
             'type' => 'budget',
             'reason' => 'Kenaikan harga komponen mikrokontroler impor',
             'change_kind' => 'tambah',
             'amount' => 3000000,
+            'attachment' => UploadedFile::fake()->create('Nota_Komponen.pdf', 150, 'application/pdf'),
         ]);
         $crResponse->assertRedirect();
 
@@ -280,7 +297,10 @@ class EndToEndProjectFlowTest extends TestCase
 
         $response = $this->actingAs($po)->get(route('projects.show', $archivedNoTasks));
         $response->assertOk();
-        $response->assertSee('100%');
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('project.overall_progress', 100)
+        );
     }
 
     public function test_all_pages_and_project_details_render_without_errors(): void
@@ -300,21 +320,12 @@ class EndToEndProjectFlowTest extends TestCase
             'pm_id' => $pm->id,
         ]);
 
-        // Uji render project detail page & jadwal
-        $projects = Project::all();
-        if ($projects->isEmpty()) {
-            $projects = collect([$sampleProject]);
-        }
-        foreach ($projects as $p) {
-            $respPO = $this->actingAs($po)->get(route('projects.show', $p));
-            $respPO->assertOk();
-
-            $respPM = $this->actingAs($pm)->get(route('projects.show', $p));
-            $respPM->assertOk();
-
-            $respSched = $this->actingAs($pm)->get(route('schedules.index', $p));
-            $respSched->assertOk();
-        }
+        // Uji render project detail page & jadwal untuk pihak yang terlibat & superadmin
+        $this->actingAs($po)->get(route('projects.show', $sampleProject))->assertOk();
+        $this->actingAs($pm)->get(route('projects.show', $sampleProject))->assertOk();
+        $this->actingAs($pm)->get(route('schedules.index', $sampleProject))->assertOk();
+        $this->actingAs($superadmin)->get(route('projects.show', $sampleProject))->assertOk();
+        $this->actingAs($timUser)->get(route('projects.show', $sampleProject))->assertStatus(403);
 
         // Uji seluruh dashboard dan halaman navigasi utama
         $this->actingAs($po)->get(route('dashboard'))->assertOk();

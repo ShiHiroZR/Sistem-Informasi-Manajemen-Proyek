@@ -103,6 +103,7 @@ class BastController extends Controller
             $project->tasks()->where('status', '!=', 'done')->update([
                 'status' => 'done',
                 'progress_percent' => 100,
+                'completed_at' => now(),
             ]);
             $project->milestones()->update(['progress' => 100]);
 

@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class NewBiddingFlowTest extends TestCase
@@ -82,13 +83,16 @@ class NewBiddingFlowTest extends TestCase
             'po_id' => $po->id,
         ]);
 
-        // 1. Tampilan untuk user biasa selama open bidding: tidak melihat Kanban atau tab lain
+        // 1. Tampilan untuk user biasa selama open bidding: tidak melihat Kanban atau tab penuh
         $viewRes = $this->actingAs($userBiasa)->get(route('projects.show', $project));
         $viewRes->assertOk();
-        $viewRes->assertDontSee('Papan Jadwal & Kanban');
-        $viewRes->assertDontSee('Hub Dokumen');
-        $viewRes->assertSee('Platform jual beli karya mahasiswa.');
-        $viewRes->assertSee('Lanjut ke Pengajuan Bidding');
+        $viewRes->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('permissions.show_full_tabs', false)
+            ->where('permissions.can_submit_bidding', true)
+            ->where('project.description', 'Platform jual beli karya mahasiswa.')
+            ->where('headerAction', null)
+        );
 
         // 2. User biasa mengajukan proposal bidding komprehensif
         $proposalFile = UploadedFile::fake()->create('Proposal_Marketplace.pdf', 300, 'application/pdf');
@@ -136,9 +140,12 @@ class NewBiddingFlowTest extends TestCase
         // 3. User membuka kembali detail: melihat status pengajuan dan rincian yang diajukan
         $viewAfterSubmit = $this->actingAs($userBiasa)->get(route('projects.show', $project));
         $viewAfterSubmit->assertOk();
-        $viewAfterSubmit->assertSee('Proposal Bidding Anda Telah Dikirimkan');
-        $viewAfterSubmit->assertSee('Rp 18.000.000');
-        $viewAfterSubmit->assertSee('50 Hari');
+        $viewAfterSubmit->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('myProposal.offered_budget', 18000000)
+            ->where('myProposal.offered_duration', 50)
+            ->where('myProposal.status', 'submitted')
+        );
 
         // 4. PO mereview dan menetapkan userBiasa sebagai PM Pemenang (Awarded)
         $awardRes = $this->actingAs($po)->post(route('projects.award', $project), [
@@ -168,8 +175,12 @@ class NewBiddingFlowTest extends TestCase
         // 5. Setelah terpilih jadi PM, tombol Kanban & seluruh tab aktif untuk PM
         $pmView = $this->actingAs($userBiasa)->get(route('projects.show', $project));
         $pmView->assertOk();
-        $pmView->assertSeeText('Papan Jadwal & Kanban');
-        $pmView->assertSeeText('Bidding & Dokumen Proyek');
+        $pmView->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('permissions.show_full_tabs', true)
+            ->where('permissions.is_pm', true)
+            ->where('headerAction.url', fn ($url) => str_contains($url, '#section-kontrak') || str_contains($url, 'schedules'))
+        );
     }
 
     public function test_bast_submission_is_locked_until_progress_reaches_100_percent(): void
@@ -252,9 +263,14 @@ class NewBiddingFlowTest extends TestCase
             'po_id' => $po->id,
         ]);
 
-        // 1. Dilihat oleh user biasa: tidak boleh memuat teks yang mengganggu/belum ada
+        // 1. Dilihat oleh user biasa: tidak ada PM terpilih
         $userView = $this->actingAs($userBiasa)->get(route('projects.show', $project));
         $userView->assertOk();
+        $userView->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('project.pm', null)
+            ->where('permissions.is_privileged', false)
+        );
         $userView->assertDontSee('Project Manager Terpilih:');
         $userView->assertDontSee('Belum Ditentukan');
         $userView->assertDontSee('Ditentukan via Bidding');
@@ -263,9 +279,11 @@ class NewBiddingFlowTest extends TestCase
         // 2. Dilihat oleh Product Owner: melihat Mode PO & Tender Board
         $poView = $this->actingAs($po)->get(route('projects.show', $project));
         $poView->assertOk();
-        $poView->assertSee('Mode Product Owner');
-        $poView->assertSee('Tender Evaluation Board');
-        $poView->assertSeeText('Evaluasi & Penilaian Proposal Calon Project Manager');
+        $poView->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('permissions.is_privileged', true)
+            ->where('project.status', 'open_bidding')
+        );
         $poView->assertDontSee('Project Manager Terpilih:');
         $poView->assertDontSee('Belum Ditentukan');
         $poView->assertDontSee('Ditentukan via Bidding');
@@ -293,10 +311,12 @@ class NewBiddingFlowTest extends TestCase
         // 4. PO membuka kembali detail: melihat rincian pelamar di panel evaluasi tender
         $poViewAfterProposal = $this->actingAs($po)->get(route('projects.show', $project));
         $poViewAfterProposal->assertOk();
-        $poViewAfterProposal->assertSee($userBiasa->name);
-        $poViewAfterProposal->assertSee('Rp 12.000.000');
-        $poViewAfterProposal->assertSee('40 Hari');
-        $poViewAfterProposal->assertSee('Tetapkan Sebagai PM');
+        $poViewAfterProposal->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('proposals.0.pm_name', $userBiasa->name)
+            ->where('proposals.0.offered_budget', 12000000)
+            ->where('proposals.0.offered_duration', 40)
+        );
         $poViewAfterProposal->assertDontSee('Simpan Penilaian');
 
         // 5. PO menetapkan pemenang tender
@@ -313,9 +333,11 @@ class NewBiddingFlowTest extends TestCase
         // 6. Tampilan pasca pemenang terpilih: PM dan Budget kini muncul resmi
         $poViewAwarded = $this->actingAs($po)->get(route('projects.show', $project));
         $poViewAwarded->assertOk();
-        $poViewAwarded->assertSee('Project Manager:');
-        $poViewAwarded->assertSee($userBiasa->name);
-        $poViewAwarded->assertSee('Rp 12.000.000');
+        $poViewAwarded->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('project.pm.name', $userBiasa->name)
+            ->where('project.budget', 12000000)
+        );
     }
 
     public function test_active_pm_and_team_member_can_view_open_bidding_list_but_cannot_submit_bidding(): void
@@ -360,36 +382,51 @@ class NewBiddingFlowTest extends TestCase
             'po_id' => $po->id,
         ]);
 
-        // 1. PM aktif dapat melihat daftar open bidding, namun tombol aksi tidak mengajak ajukan proposal
+        // 1. PM aktif dapat melihat daftar open bidding, namun tidak boleh mengajukan proposal
         $pmListRes = $this->actingAs($activePm)->get(route('projects.index', ['status' => 'open_bidding']));
         $pmListRes->assertOk();
-        $pmListRes->assertSee($openProject->title);
-        $pmListRes->assertDontSee('Ajukan Proposal Bidding');
+        $pmListRes->assertInertia(function (Assert $page) use ($openProject) {
+            $page->component('Projects/Index');
+            $items = collect($page->toArray()['props']['projects']['data']);
+            $found = $items->firstWhere('title', $openProject->title);
+            $this->assertNotNull($found);
+            $this->assertStringNotContainsString('Ajukan Proposal Bidding', $found['smart_action']['label'] ?? '');
+        });
 
         // Dashboard PM menampilkan proyek open bidding dalam mode lihat detail (bukan Kirim Proposal)
         $pmDashRes = $this->actingAs($activePm)->get(route('dashboard'));
         $pmDashRes->assertOk();
-        $pmDashRes->assertSee($openProject->title);
-        $pmDashRes->assertDontSee('Kirim Proposal');
+        $pmDashRes->assertInertia(function (Assert $page) use ($openProject) {
+            $page->component('Dashboards/Pm');
+            $found = collect($page->toArray()['props']['availableBiddings'])->firstWhere('title', $openProject->title);
+            $this->assertNotNull($found);
+            $this->assertFalse($found['can_submit_bidding']);
+        });
 
-        // 2. Anggota Tim aktif dapat melihat daftar open bidding dan dashboard memiliki shortcut lihat bidding
+        // 2. Anggota Tim aktif dapat melihat daftar open bidding
         $timDashRes = $this->actingAs($activeTim)->get(route('dashboard'));
         $timDashRes->assertOk();
-        $timDashRes->assertSee('Lihat Proyek Bidding');
+        $timDashRes->assertInertia(fn (Assert $page) => $page->component('Dashboards/Tim'));
 
         $timListRes = $this->actingAs($activeTim)->get(route('projects.index', ['status' => 'open_bidding']));
         $timListRes->assertOk();
-        $timListRes->assertSee($openProject->title);
-        $timListRes->assertDontSee('Ajukan Proposal Bidding');
+        $timListRes->assertInertia(function (Assert $page) use ($openProject) {
+            $page->component('Projects/Index');
+            $items = collect($page->toArray()['props']['projects']['data']);
+            $found = $items->firstWhere('title', $openProject->title);
+            $this->assertNotNull($found);
+            $this->assertStringNotContainsString('Ajukan Proposal Bidding', $found['smart_action']['label'] ?? '');
+        });
 
         // 3. Detail proyek open bidding menampilkan info blokir bidding bagi PM & Tim aktif
         foreach ([$activePm, $activeTim] as $activeUser) {
             $detailRes = $this->actingAs($activeUser)->get(route('projects.show', $openProject));
             $detailRes->assertOk();
-            $detailRes->assertSee($openProject->title);
-            $detailRes->assertSee('Pengajuan Bidding Tidak Tersedia');
-            $detailRes->assertDontSee('Lanjut ke Pengajuan Bidding');
-            $detailRes->assertDontSee('Formulir Pengajuan Bidding Calon Project Manager');
+            $detailRes->assertInertia(fn (Assert $page) => $page
+                ->component('Projects/Show')
+                ->where('project.title', $openProject->title)
+                ->where('permissions.can_submit_bidding', false)
+            );
 
             // 4. Backend menolak pengajuan proposal (403 Forbidden)
             $proposalFile = UploadedFile::fake()->create('Proposal_Ditolak.pdf', 200, 'application/pdf');
@@ -415,16 +452,22 @@ class NewBiddingFlowTest extends TestCase
         $this->assertEquals('user', $activePm->role);
         $this->assertTrue($activePm->canSubmitBidding($openProject));
 
-        // 6. Dashboard user mengarahkan tombol "Ajukan Jadi PM" ke form bidding dan detail proyek merender konten bidding
+        // 6. Dashboard user & detail proyek mengizinkan pengajuan bidding
         $dashRes = $this->actingAs($activePm)->get(route('dashboard'));
         $dashRes->assertOk();
-        $dashRes->assertSee(route('projects.show', $openProject) . '#bidding-form-wrapper', false);
+        $dashRes->assertInertia(function (Assert $page) use ($openProject) {
+            $page->component('Dashboards/User');
+            $found = collect($page->toArray()['props']['openBiddings'])->firstWhere('id', $openProject->id);
+            $this->assertNotNull($found);
+        });
 
         $openDetailRes = $this->actingAs($activePm)->get(route('projects.show', $openProject));
         $openDetailRes->assertOk();
-        $openDetailRes->assertSee('id="bidding-section"', false);
-        $openDetailRes->assertSee('id="bidding-form-wrapper"', false);
-        $openDetailRes->assertSee('if (!activeContent) return false;', false);
+        $openDetailRes->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('permissions.can_submit_bidding', true)
+            ->where('project.status', 'open_bidding')
+        );
 
         $allowedFile = UploadedFile::fake()->create('Proposal_Diizinkan.pdf', 200, 'application/pdf');
         $allowedCharter = UploadedFile::fake()->create('Charter_Diizinkan.pdf', 200, 'application/pdf');
@@ -604,5 +647,106 @@ class NewBiddingFlowTest extends TestCase
         $this->assertEquals('approved', $project->charterApproval?->status);
         $this->assertEquals($po->id, $project->charterApproval?->reviewed_by);
         $this->assertTrue($project->hasBaseline());
+    }
+
+    public function test_charter_approval_status_remains_approved_after_bast_submission_and_accordion_opens_active_phase(): void
+    {
+        $po = User::factory()->create(['role' => 'po']);
+        $calonPm = User::factory()->create(['role' => 'user']);
+
+        $project = Project::create([
+            'title' => 'Proyek Uji Charter & BAST Terpisah',
+            'description' => 'Memastikan status charter tetap approved saat BAST diunggah.',
+            'budget' => 0,
+            'estimated_duration' => 0,
+            'target_end_date' => now()->addDays(30)->toDateString(),
+            'status' => 'open_bidding',
+            'po_id' => $po->id,
+        ]);
+
+        $proposalFile = UploadedFile::fake()->create('Prop.pdf', 200, 'application/pdf');
+        $charterFile = UploadedFile::fake()->create('Charter_Resmi.pdf', 200, 'application/pdf');
+        $this->actingAs($calonPm)->post(route('proposals.store', $project), [
+            'file' => $proposalFile,
+            'charter_file' => $charterFile,
+            'offered_budget' => 5000000,
+            'offered_duration' => 15,
+            'team_size' => 1,
+            'milestones' => [
+                [
+                    'title' => 'Milestone 1',
+                    'start_date' => now()->toDateString(),
+                    'end_date' => now()->addDays(15)->toDateString(),
+                ],
+            ],
+        ])->assertRedirect();
+
+        $proposal = Proposal::where('project_id', $project->id)->where('pm_id', $calonPm->id)->firstOrFail();
+        $this->actingAs($po)->post(route('projects.award', $project), ['proposal_id' => $proposal->id])->assertRedirect();
+
+        $project->refresh();
+        $this->assertEquals('approved', $project->charterApproval?->status);
+
+        // Fase aktif saat on_going & progress < 100% -> Kartu Kontrak terbuka otomatis
+        $onGoingView = $this->actingAs($calonPm)->get(route('projects.show', $project));
+        $onGoingView->assertOk();
+        $onGoingView->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('activeDocSection', 'kontrak')
+        );
+
+        // Selesaikan task hingga 100% lalu unggah BAST
+        $ms = $project->milestones()->firstOrFail();
+        $task = Task::create([
+            'project_id' => $project->id,
+            'milestone_id' => $ms->id,
+            'title' => 'Task Final',
+            'assigned_to' => $calonPm->id,
+            'status' => 'done',
+            'progress_percent' => 100,
+        ]);
+        $ms->recalculateProgress();
+
+        $bastFile = UploadedFile::fake()->create('BAST_Resmi.pdf', 200, 'application/pdf');
+        $this->actingAs($calonPm)->post(route('bast.upload', $project), [
+            'file' => $bastFile,
+            'notes' => 'Pengajuan BAST akhir proyek',
+        ])->assertRedirect();
+
+        $project->refresh();
+        $project->load(['approvals', 'documents', 'charterApproval', 'bastApproval', 'latestCharterDocument', 'latestBastDocument']);
+
+        // BUG FIX: Status Charter HARUS TETAP approved & dokumen charter tetap Charter_Resmi.pdf!
+        $this->assertEquals('handover', $project->status);
+        $this->assertEquals('submitted', $project->bastApproval?->status);
+        $this->assertEquals('BAST_Resmi.pdf', $project->latestBastDocument?->original_name);
+        $this->assertEquals('approved', $project->charterApproval?->status);
+        $this->assertEquals('Charter_Resmi.pdf', $project->latestCharterDocument?->original_name);
+
+        // Saat handover, kartu BAST otomatis terbuka
+        $handoverView = $this->actingAs($po)->get(route('projects.show', $project));
+        $handoverView->assertOk();
+        $handoverView->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('activeDocSection', 'bast')
+        );
+
+        // PO meminta revisi BAST -> PM melihat keterangan revisi yang jelas beserta catatan PO
+        $this->actingAs($po)->post(route('bast.review', $project), [
+            'status' => 'revision',
+            'notes' => 'Tanda tangan basah pada halaman pengesahan belum lengkap.',
+        ])->assertRedirect();
+
+        $project->refresh();
+        $this->assertStringContainsString('Revisi Dokumen BAST', $project->smartAction($calonPm)['label']);
+
+        $pmRevisionView = $this->actingAs($calonPm)->get(route('projects.show', $project));
+        $pmRevisionView->assertOk();
+        $pmRevisionView->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('project.bast_approval.status', 'revision')
+            ->where('project.bast_approval.notes', 'Tanda tangan basah pada halaman pengesahan belum lengkap.')
+            ->where('project.latest_bast_document.version', 1)
+        );
     }
 }
