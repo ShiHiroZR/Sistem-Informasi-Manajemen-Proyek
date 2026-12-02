@@ -196,7 +196,7 @@ class DashboardController extends Controller
 
         $myProposals = Proposal::where('pm_id', $user->id)
             ->whereHas('project', fn ($q) => $q->whereNotIn('status', ['selesai', 'cancelled']))
-            ->with(['project.po', 'latestDocument', 'latestApproval'])
+            ->with(['project.po', 'latestDocument', 'latestApproval', 'latestReview'])
             ->latest()
             ->get()
             ->map(fn ($prop) => [
@@ -206,6 +206,7 @@ class DashboardController extends Controller
                 'po_name' => $prop->project?->po?->name ?? '-',
                 'score' => $prop->score,
                 'notes' => $prop->notes,
+                'po_notes' => $prop->poReviewNotes(),
                 'status' => $prop->status,
             ])->values()->all();
 
@@ -303,7 +304,7 @@ class DashboardController extends Controller
 
         $myProposals = Proposal::where('pm_id', $user->id)
             ->whereHas('project', fn ($q) => $q->whereNotIn('status', ['selesai', 'cancelled']))
-            ->with(['project.po', 'latestDocument', 'latestApproval'])
+            ->with(['project.po', 'latestDocument', 'latestApproval', 'latestReview'])
             ->latest()
             ->get()
             ->map(fn ($prop) => [
@@ -313,6 +314,7 @@ class DashboardController extends Controller
                 'po_name' => $prop->project?->po?->name ?? '-',
                 'score' => $prop->score,
                 'notes' => $prop->notes,
+                'po_notes' => $prop->poReviewNotes(),
                 'status' => $prop->status,
             ])->values()->all();
 

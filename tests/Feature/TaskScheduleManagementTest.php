@@ -232,10 +232,11 @@ class TaskScheduleManagementTest extends TestCase
         $this->assertEquals(0, $task->progress_percent);
     }
 
-    public function test_superadmin_can_delete_project_and_others_cannot(): void
+    public function test_owner_po_and_superadmin_can_delete_project_and_others_cannot(): void
     {
         $superAdmin = User::factory()->create(['role' => 'superadmin']);
         $po = User::factory()->create(['role' => 'po']);
+        $otherPo = User::factory()->create(['role' => 'po']);
         $pm = User::factory()->create(['role' => 'pm']);
 
         $project = Project::create([
@@ -246,27 +247,39 @@ class TaskScheduleManagementTest extends TestCase
             'pm_id' => $pm->id,
         ]);
 
-        // PO tidak bisa menghapus proyek yang sedang berjalan (403 Forbidden)
-        $poDelete = $this->actingAs($po)->delete(route('projects.destroy', $project));
-        $poDelete->assertStatus(403);
+        $poOwnedProject = Project::create([
+            'title' => 'Proyek Kelolaan PO Dihapus',
+            'description' => 'Akan dihapus langsung oleh PO pemiliknya',
+            'status' => 'on_going',
+            'po_id' => $po->id,
+            'pm_id' => $pm->id,
+        ]);
+
+        // PO lain yang bukan pemilik tidak bisa menghapus proyek (403 Forbidden)
+        $this->actingAs($otherPo)->delete(route('projects.destroy', $project))->assertStatus(403);
         $this->assertDatabaseHas('projects', ['id' => $project->id, 'deleted_at' => null]);
 
         // PM tidak bisa menghapus proyek (403 Forbidden)
-        $pmDelete = $this->actingAs($pm)->delete(route('projects.destroy', $project));
-        $pmDelete->assertStatus(403);
+        $this->actingAs($pm)->delete(route('projects.destroy', $project))->assertStatus(403);
         $this->assertDatabaseHas('projects', ['id' => $project->id, 'deleted_at' => null]);
+
+        // PO pemilik proyek berhasil menghapus proyek kelolaannya sendiri (meskipun berstatus on_going)
+        $poDelete = $this->actingAs($po)->delete(route('projects.destroy', $poOwnedProject));
+        $poDelete->assertRedirect(route('projects.index'));
+        $poDelete->assertSessionHas('success');
+        $this->assertSoftDeleted('projects', ['id' => $poOwnedProject->id]);
 
         // Super Admin berhasil menghapus proyek
         $adminDelete = $this->actingAs($superAdmin)->delete(route('projects.destroy', $project));
         $adminDelete->assertRedirect(route('projects.index'));
         $adminDelete->assertSessionHas('success');
 
-        // Pastikan terhapus secara soft delete
+        // Pastikan terhapus secara soft delete & peran PM tersinkron ulang
         $this->assertSoftDeleted('projects', ['id' => $project->id]);
 
         // Pastikan dashboard tetap render dengan normal (tidak null pointer exception pada relasi proyek yang dihapus)
         $this->actingAs($po)->get(route('dashboard'))->assertOk();
-        $this->actingAs($pm)->get(route('dashboard'))->assertOk();
+        $this->actingAs($pm->fresh())->get(route('dashboard'))->assertOk();
         $this->actingAs($superAdmin)->get(route('dashboard'))->assertOk();
     }
 

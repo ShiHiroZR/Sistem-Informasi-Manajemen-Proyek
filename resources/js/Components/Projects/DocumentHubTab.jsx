@@ -358,7 +358,12 @@ export default function DocumentHubTab({
 
                                                 {prop.notes && (
                                                     <div className="text-xs text-text-main bg-page p-2.5 rounded-md border border-slate-200/60">
-                                                        <strong>Catatan / Feedback:</strong> {prop.notes}
+                                                        <strong>Catatan Calon PM:</strong> {prop.notes}
+                                                    </div>
+                                                )}
+                                                {prop.po_notes && (
+                                                    <div className="text-xs text-amber-900 bg-amber-50 p-2.5 rounded-md border border-amber-200/80">
+                                                        <strong>Catatan Review PO:</strong> {prop.po_notes}
                                                     </div>
                                                 )}
 

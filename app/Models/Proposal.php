@@ -64,5 +64,30 @@ class Proposal extends Model
     {
         return $this->morphOne(Approval::class, 'approvable')->latestOfMany();
     }
+
+    public function latestReview(): MorphOne
+    {
+        return $this->morphOne(Approval::class, 'approvable')->ofMany(
+            ['id' => 'max'],
+            fn ($query) => $query->whereNotNull('reviewed_by')
+        );
+    }
+
+    public function poReviewNotes(): ?string
+    {
+        $review = $this->relationLoaded('latestReview')
+            ? $this->latestReview
+            : $this->latestReview()->first();
+
+        if (!$review || blank($review->notes)) {
+            return null;
+        }
+
+        if ($review->notes === 'Proposal disetujui otomatis saat penetapan PM pemenang.') {
+            return null;
+        }
+
+        return $review->notes;
+    }
 }
 

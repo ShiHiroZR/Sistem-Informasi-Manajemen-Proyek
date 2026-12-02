@@ -119,10 +119,11 @@ export default function ProjectsShow({
         router.post(`/projects/${project.id}/close-bidding`, {}, { preserveScroll: true });
     };
 
-    const handleDeleteProject = (isSuperadminAction = false) => {
-        const msg = isSuperadminAction
-            ? 'PERINGATAN SUPER ADMIN:\nApakah Anda yakin ingin menghapus proyek ini?\nSeluruh data proyek akan diarsipkan (soft delete).'
-            : 'Apakah Anda yakin ingin menghapus draf proyek ini?';
+    const handleDeleteProject = () => {
+        const msg =
+            project.status === 'draft'
+                ? 'Apakah Anda yakin ingin menghapus draf proyek ini?'
+                : 'PERINGATAN:\nApakah Anda yakin ingin menghapus proyek ini?\nSeluruh data proyek akan diarsipkan (soft delete).';
         if (!window.confirm(msg)) return;
         router.delete(`/projects/${project.id}`);
     };
@@ -265,16 +266,6 @@ export default function ProjectsShow({
                                                 >
                                                     ⚡ Buka Bidding Sekarang
                                                 </button>
-                                                {!permissions.is_superadmin && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleDeleteProject(false)}
-                                                        className="px-3 py-2 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 font-bold text-xs transition flex items-center gap-1 cursor-pointer"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                        <span>Hapus</span>
-                                                    </button>
-                                                )}
                                             </>
                                         )}
 
@@ -343,14 +334,14 @@ export default function ProjectsShow({
                                     </>
                                 )}
 
-                                {permissions.is_superadmin && (
+                                {permissions.can_delete_project && (
                                     <button
                                         type="button"
-                                        onClick={() => handleDeleteProject(true)}
+                                        onClick={handleDeleteProject}
                                         className="px-3.5 py-2 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 font-bold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
                                     >
                                         <Trash2 className="w-4 h-4" />
-                                        <span>Hapus Proyek</span>
+                                        <span>{project.status === 'draft' ? 'Hapus Draf' : 'Hapus Proyek'}</span>
                                     </button>
                                 )}
                             </div>

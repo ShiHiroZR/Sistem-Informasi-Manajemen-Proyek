@@ -25,9 +25,10 @@ export default function ProjectsIndex({ projects, filters = {}, canCreate = fals
     };
 
     const handleDelete = (proj) => {
-        const msg = proj.can_superadmin_delete
-            ? 'PERINGATAN SUPER ADMIN:\nApakah Anda yakin ingin menghapus proyek ini?\nData proyek akan diarsipkan (soft delete).'
-            : 'Apakah Anda yakin ingin menghapus draf proyek ini?';
+        const msg =
+            proj.status === 'draft'
+                ? `Apakah Anda yakin ingin menghapus draf proyek '${proj.title}'?`
+                : `PERINGATAN:\nApakah Anda yakin ingin menghapus proyek '${proj.title}'?\nData proyek akan diarsipkan (soft delete).`;
         if (!window.confirm(msg)) return;
         router.delete(`/projects/${proj.id}`, { preserveScroll: true });
     };
@@ -204,12 +205,12 @@ export default function ProjectsIndex({ projects, filters = {}, canCreate = fals
                                             </Link>
                                         )}
 
-                                        {(proj.can_delete_draft || proj.can_superadmin_delete) && (
+                                        {proj.can_delete && (
                                             <button
                                                 type="button"
                                                 onClick={() => handleDelete(proj)}
                                                 className="p-2 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white transition cursor-pointer shrink-0"
-                                                title={proj.can_superadmin_delete ? 'Hapus Proyek (Super Admin)' : 'Hapus Draf Proyek'}
+                                                title={proj.status === 'draft' ? 'Hapus Draf Proyek' : 'Hapus Proyek'}
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                             </button>

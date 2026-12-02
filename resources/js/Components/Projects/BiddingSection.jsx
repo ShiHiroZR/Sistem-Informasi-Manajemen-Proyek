@@ -530,7 +530,9 @@ export function CandidateBiddingSection({
                                 <span className="text-base">⚠️</span>
                                 <h5 className="text-xs font-bold text-amber-950">Product Owner Meminta Revisi Proposal</h5>
                             </div>
-                            <p className="text-xs text-amber-900">Catatan PO: &ldquo;{myProposal.notes}&rdquo;</p>
+                            {myProposal.po_notes && (
+                                <p className="text-xs text-amber-900">Catatan PO: &ldquo;{myProposal.po_notes}&rdquo;</p>
+                            )}
                             <ProposalRevisionInlineForm proposal={myProposal} />
                         </div>
                     )}
@@ -902,7 +904,7 @@ export function MyProposalStatusCard({ myProposal }) {
                 </div>
             </div>
 
-            {(myProposal.score !== null || myProposal.notes) && (
+            {(myProposal.score !== null || myProposal.notes || myProposal.po_notes) && (
                 <div className="p-3.5 bg-page rounded-lg border border-slate-200 space-y-1.5 text-xs">
                     {myProposal.score !== null && myProposal.score !== undefined && (
                         <p className="font-bold text-logo-blue">
@@ -911,7 +913,12 @@ export function MyProposalStatusCard({ myProposal }) {
                     )}
                     {myProposal.notes && (
                         <p className="text-slate-700">
-                            <strong>Catatan:</strong> {myProposal.notes}
+                            <strong>Catatan Pengajuan Anda:</strong> {myProposal.notes}
+                        </p>
+                    )}
+                    {myProposal.po_notes && (
+                        <p className="text-amber-900 bg-amber-50 p-2 rounded border border-amber-200/80">
+                            <strong>Catatan PO:</strong> {myProposal.po_notes}
                         </p>
                     )}
                 </div>

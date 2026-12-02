@@ -153,8 +153,13 @@ export default function PmDashboard({
                                                     </div>
                                                 )}
                                                 {prop.notes && (
-                                                    <p className="text-xs text-slate-600 mt-1 italic bg-page p-2 rounded-md border border-slate-200/60">
-                                                        Catatan PO: &ldquo;{prop.notes}&rdquo;
+                                                    <p className="text-xs text-slate-600 mt-1.5 italic bg-page p-2 rounded-md border border-slate-200/60">
+                                                        Catatan Anda: &ldquo;{prop.notes}&rdquo;
+                                                    </p>
+                                                )}
+                                                {prop.po_notes && (
+                                                    <p className="text-xs text-amber-900 mt-1.5 bg-amber-50 p-2 rounded-md border border-amber-200/80">
+                                                        Catatan PO: &ldquo;{prop.po_notes}&rdquo;
                                                     </p>
                                                 )}
                                             </div>

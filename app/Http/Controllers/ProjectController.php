@@ -95,8 +95,7 @@ class ProjectController extends Controller
                     'overall_progress' => $isInvolved ? (float) $proj->calculateOverallProgress() : 0.0,
                     'smart_action' => $proj->smartAction($user),
                     'can_edit_draft' => $proj->status === 'draft' && ($user->id === $proj->po_id || $user->isSuperAdmin()),
-                    'can_delete_draft' => $proj->status === 'draft' && ($user->id === $proj->po_id || $user->isSuperAdmin()),
-                    'can_superadmin_delete' => $user->isSuperAdmin() && $proj->status !== 'draft',
+                    'can_delete' => $user->isSuperAdmin() || ($user->isPO() && $user->id === $proj->po_id),
                 ];
             });
 
@@ -370,7 +369,7 @@ class ProjectController extends Controller
         // Proposal PRIVAT:
         // Jika PO atau Superadmin: lihat semua proposal
         // Selain itu (PM, Tim, User): hanya lihat proposal miliknya sendiri jika pernah mengajukan
-        $proposalsQuery = $project->proposals()->with(['pm', 'latestDocument', 'latestApproval', 'documents']);
+        $proposalsQuery = $project->proposals()->with(['pm', 'latestDocument', 'latestApproval', 'latestReview', 'documents']);
         if (!$isPrivileged) {
             $proposalsQuery->where('pm_id', $user->id);
         }
@@ -421,6 +420,7 @@ class ProjectController extends Controller
                 'offered_duration' => (int) $prop->offered_duration,
                 'team_size' => (int) $prop->team_size,
                 'notes' => $prop->notes,
+                'po_notes' => $prop->poReviewNotes(),
                 'created_at_label' => $prop->created_at?->translatedFormat('d M Y, H:i'),
                 'latest_document_version' => $prop->latestDocument?->version ?? 1,
                 'documents' => $prop->documents->map(fn ($d) => [
@@ -651,6 +651,7 @@ class ProjectController extends Controller
                 'is_po' => $user->isPO(),
                 'is_superadmin' => $user->isSuperAdmin(),
                 'can_submit_bidding' => $user->canSubmitBidding($project),
+                'can_delete_project' => $user->isSuperAdmin() || ($user->isPO() && $user->id === $project->po_id),
             ],
         ]);
     }
@@ -867,16 +868,14 @@ class ProjectController extends Controller
     }
 
     /**
-     * Hapus proyek (Soft Delete) - Super Admin atau Project Owner (khusus draf miliknya)
+     * Hapus proyek (Soft Delete) - Super Admin atau Project Owner pemilik proyek
      */
     public function destroy(Project $project)
     {
         $user = Auth::user();
 
-        if (!$user->isSuperAdmin()) {
-            if (!$user->isPO() || $project->po_id !== $user->id || $project->status !== 'draft') {
-                abort(403, 'Akses ditolak: Hanya Project Owner pemilik draf atau Super Admin yang berhak menghapus proyek.');
-            }
+        if (!$user->isSuperAdmin() && (!$user->isPO() || $project->po_id !== $user->id)) {
+            abort(403, 'Akses ditolak: Hanya Project Owner pemilik proyek atau Super Admin yang berhak menghapus proyek.');
         }
 
         $title = $project->title;

@@ -749,4 +749,80 @@ class NewBiddingFlowTest extends TestCase
             ->where('project.latest_bast_document.version', 1)
         );
     }
+
+    public function test_candidate_bidding_notes_are_not_shown_as_po_notes(): void
+    {
+        Storage::fake('public');
+
+        $po = User::factory()->create(['role' => 'po']);
+        $candidate = User::factory()->create(['role' => 'user']);
+
+        $project = Project::create([
+            'title' => 'Proyek Uji Catatan Bidding',
+            'description' => 'Memastikan catatan calon PM terpisah dari catatan review PO.',
+            'budget' => 15000000,
+            'estimated_duration' => 30,
+            'target_end_date' => now()->addDays(45)->toDateString(),
+            'bidding_deadline' => now()->addDays(5),
+            'status' => 'open_bidding',
+            'po_id' => $po->id,
+        ]);
+
+        // Calon PM mengirim proposal dengan catatan penawaran miliknya sendiri
+        $this->actingAs($candidate)->post(route('proposals.store', $project), [
+            'file' => UploadedFile::fake()->create('Proposal.pdf', 200, 'application/pdf'),
+            'charter_file' => UploadedFile::fake()->create('Charter.pdf', 200, 'application/pdf'),
+            'offered_budget' => 14000000,
+            'offered_duration' => 25,
+            'team_size' => 2,
+            'notes' => 'catatan pengajuan dari user',
+            'milestones' => [
+                [
+                    'title' => 'Milestone 1',
+                    'start_date' => now()->toDateString(),
+                    'end_date' => now()->addDays(15)->toDateString(),
+                ],
+            ],
+        ])->assertRedirect();
+
+        // Dashboard user sebelum PO memberi review: notes = catatan user, po_notes = null
+        $this->actingAs($candidate)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboards/User')
+                ->where('myProposals.0.notes', 'catatan pengajuan dari user')
+                ->where('myProposals.0.po_notes', null)
+            );
+
+        $proposal = Proposal::where('project_id', $project->id)->where('pm_id', $candidate->id)->firstOrFail();
+
+        // PO langsung menetapkan sebagai PM pemenang tanpa meninggalkan catatan PO
+        $this->actingAs($po)->post(route('projects.award', $project), [
+            'proposal_id' => $proposal->id,
+        ])->assertRedirect();
+
+        // Dashboard PM setelah menang tanpa catatan PO: po_notes tetap null, catatan user tetap terjaga
+        $this->actingAs($candidate->fresh())->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboards/Pm')
+                ->where('myProposals.0.notes', 'catatan pengajuan dari user')
+                ->where('myProposals.0.po_notes', null)
+            );
+
+        // Bila PO memberikan review & catatan khusus, po_notes terisi tanpa menimpa notes calon PM
+        $this->actingAs($po)->post(route('proposals.review', $proposal), [
+            'score' => 92,
+            'notes' => 'Catatan resmi dari PO',
+            'status' => 'accepted',
+        ])->assertRedirect();
+
+        $this->actingAs($candidate->fresh())->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboards/Pm')
+                ->where('myProposals.0.notes', 'catatan pengajuan dari user')
+                ->where('myProposals.0.po_notes', 'Catatan resmi dari PO')
+            );
+    }
 }

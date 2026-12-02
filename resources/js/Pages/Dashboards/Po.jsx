@@ -8,8 +8,12 @@ export default function PoDashboard({ stats = {}, myProjects = [], pendingPropos
     const { auth } = usePage().props;
     const user = auth?.user;
 
-    const handleDeleteDraft = (proj) => {
-        if (!window.confirm(`Hapus draf proyek '${proj.title}'?`)) return;
+    const handleDeleteProject = (proj) => {
+        const msg =
+            proj.status === 'draft'
+                ? `Hapus draf proyek '${proj.title}'?`
+                : `PERINGATAN:\nApakah Anda yakin ingin menghapus proyek '${proj.title}'?\nData proyek akan diarsipkan (soft delete).`;
+        if (!window.confirm(msg)) return;
         router.delete(`/projects/${proj.id}`, { preserveScroll: true });
     };
 
@@ -212,24 +216,22 @@ export default function PoDashboard({ stats = {}, myProjects = [], pendingPropos
                                         <ProgressBar value={proj.overall_progress} label="Progres Capaian" className="w-full" />
                                         <div className="flex items-center gap-1.5 shrink-0">
                                             {proj.status === 'draft' && (
-                                                <>
-                                                    <Link
-                                                        href={`/projects/${proj.id}/edit`}
-                                                        className="p-2 rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white font-bold text-xs transition"
-                                                        title="Edit Draf"
-                                                    >
-                                                        <Edit3 className="w-4 h-4" />
-                                                    </Link>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleDeleteDraft(proj)}
-                                                        className="p-2 rounded-md border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold text-xs transition cursor-pointer"
-                                                        title="Hapus Draf"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </button>
-                                                </>
+                                                <Link
+                                                    href={`/projects/${proj.id}/edit`}
+                                                    className="p-2 rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white font-bold text-xs transition"
+                                                    title="Edit Draf"
+                                                >
+                                                    <Edit3 className="w-4 h-4" />
+                                                </Link>
                                             )}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteProject(proj)}
+                                                className="p-2 rounded-md border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white font-bold text-xs transition cursor-pointer"
+                                                title={proj.status === 'draft' ? 'Hapus Draf' : 'Hapus Proyek'}
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
                                             <Link
                                                 href={`/projects/${proj.id}`}
                                                 className="px-3.5 py-2 rounded-md border border-accent text-accent hover:bg-accent hover:text-white active:scale-95 font-bold text-xs transition flex items-center gap-1"

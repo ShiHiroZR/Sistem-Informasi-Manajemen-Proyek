@@ -185,13 +185,13 @@ class ProjectDraftManagementTest extends TestCase
         $this->assertSoftDeleted('projects', ['id' => $project->id]);
     }
 
-    public function test_po_cannot_delete_non_draft_project(): void
+    public function test_po_can_delete_own_non_draft_project(): void
     {
         $po = User::factory()->create(['role' => 'po']);
 
         $project = Project::create([
             'title' => 'Proyek Bidding Aktif',
-            'description' => 'Tidak boleh dihapus PO',
+            'description' => 'Dapat dihapus PO pemiliknya',
             'budget' => 50000000,
             'estimated_duration' => 60,
             'status' => 'open_bidding',
@@ -199,16 +199,17 @@ class ProjectDraftManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($po)->delete(route('projects.destroy', $project));
-        $response->assertStatus(403);
-        $this->assertDatabaseHas('projects', ['id' => $project->id, 'deleted_at' => null]);
+        $response->assertRedirect(route('projects.index'));
+        $response->assertSessionHas('success');
+        $this->assertSoftDeleted('projects', ['id' => $project->id]);
     }
 
-    public function test_po_cannot_delete_another_pos_draft_project(): void
+    public function test_po_cannot_delete_another_pos_project(): void
     {
         $po1 = User::factory()->create(['role' => 'po']);
         $po2 = User::factory()->create(['role' => 'po']);
 
-        $project = Project::create([
+        $draftProject = Project::create([
             'title' => 'Draft PO Lain',
             'description' => 'Deskripsi',
             'budget' => 10000000,
@@ -217,8 +218,19 @@ class ProjectDraftManagementTest extends TestCase
             'po_id' => $po2->id,
         ]);
 
-        $response = $this->actingAs($po1)->delete(route('projects.destroy', $project));
-        $response->assertStatus(403);
-        $this->assertDatabaseHas('projects', ['id' => $project->id, 'deleted_at' => null]);
+        $activeProject = Project::create([
+            'title' => 'Proyek Aktif PO Lain',
+            'description' => 'Deskripsi',
+            'budget' => 25000000,
+            'estimated_duration' => 45,
+            'status' => 'open_bidding',
+            'po_id' => $po2->id,
+        ]);
+
+        $this->actingAs($po1)->delete(route('projects.destroy', $draftProject))->assertStatus(403);
+        $this->assertDatabaseHas('projects', ['id' => $draftProject->id, 'deleted_at' => null]);
+
+        $this->actingAs($po1)->delete(route('projects.destroy', $activeProject))->assertStatus(403);
+        $this->assertDatabaseHas('projects', ['id' => $activeProject->id, 'deleted_at' => null]);
     }
 }

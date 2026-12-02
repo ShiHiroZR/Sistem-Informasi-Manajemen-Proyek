@@ -209,7 +209,6 @@ class ProposalController extends Controller
 
         $proposal->update([
             'score' => $validated['score'] ?? $proposal->score,
-            'notes' => $validated['notes'],
             'status' => $validated['status'],
         ]);
 
