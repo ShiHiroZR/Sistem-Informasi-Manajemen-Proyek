@@ -9,7 +9,7 @@ Prototype Sistem Informasi Manajemen Proyek berbasis web yang mendemonstrasikan 
 - **Framework**: Laravel 13 (PHP 8.3+)
 - **Database**: MySQL 8.4 (Laragon Windows)
 - **Frontend**: **100% React 19 + Inertia.js v3** & Tailwind CSS v4 (Vite) + Lucide Icons
-- **Desain & Identitas Visual**: Mengikuti brand DISVA (Digital Innovation & Solution):
+- **Desain & Identitas Visual**:
   - Primary (Navy Hero): `#151098`
   - Accent (Bright Blue Tombol/CTA): `#0554F2`
   - Brand Orange (Aksen Highlight/Pending): `#F38504`

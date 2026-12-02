@@ -53,7 +53,6 @@ export default function Register() {
 
                         <div className="space-y-2.5 text-xs">
                             <div className="flex items-start gap-2.5 bg-white/10 p-2.5 rounded-lg border border-white/10">
-                                <span className="text-base">📋</span>
                                 <div>
                                     <strong className="text-white">Mengajukan Diri Jadi PM</strong>
                                     <p className="text-[11px] text-blue-100/80">
@@ -64,7 +63,6 @@ export default function Register() {
                             </div>
 
                             <div className="flex items-start gap-2.5 bg-white/10 p-2.5 rounded-lg border border-white/10">
-                                <span className="text-base">🤝</span>
                                 <div>
                                     <strong className="text-white">Bergabung ke Tim Pengembang</strong>
                                     <p className="text-[11px] text-blue-100/80">
@@ -74,7 +72,6 @@ export default function Register() {
                             </div>
 
                             <div className="flex items-start gap-2.5 bg-white/10 p-2.5 rounded-lg border border-white/10">
-                                <span className="text-base">🔄</span>
                                 <div>
                                     <strong className="text-white">Kembali Menjadi User</strong>
                                     <p className="text-[11px] text-blue-100/80">
@@ -213,7 +210,7 @@ export default function Register() {
                                     Masuk ke Sistem
                                 </Link>
                             </span>
-                            <span>DISVA TEFA Prototype</span>
+                            <span>Versi Prototype 1.0</span>
                         </div>
                     </div>
                 </div>

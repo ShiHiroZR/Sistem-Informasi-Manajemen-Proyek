@@ -38,7 +38,7 @@ export default function Login() {
                         <div className="space-y-3 mb-6">
                             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-white/10 text-white text-xs font-semibold border border-white/15">
                                 <span className="w-2 h-2 rounded-full bg-brand-orange animate-pulse" />
-                                SIM Manajemen Proyek TEFA
+                                SIM Manajemen Proyek
                             </div>
                             <h2 className="text-xl md:text-2xl font-extrabold text-white leading-tight">
                                 Platform Kolaborasi Proyek &amp; Portofolio Industri
@@ -51,7 +51,7 @@ export default function Login() {
                     </div>
 
                     <div className="relative z-10 mt-6 pt-4 border-t border-white/10 text-[11px] text-blue-200/70 text-center">
-                        &copy; {new Date().getFullYear()} DISVA &bull; SIM Manajemen Proyek TEFA
+                        &copy; {new Date().getFullYear()} DISVA &bull; SIM Manajemen Proyek
                     </div>
                 </div>
 
