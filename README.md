@@ -42,9 +42,6 @@ Seluruh halaman aplikasi telah dimigrasikan ke React (`resources/js/Pages`):
    - Pastikan database `sim_proyek` sudah tersedia di MySQL (port 3306, user `root`, password kosong).
 
 2. **Masuk ke Direktori Proyek**
-   ```bash
-   cd "c:\Documents\DISVA\SIM Manajemen Proyek\sim-proyek"
-   ```
 
 3. **Install Dependensi PHP & JavaScript**
    ```bash
