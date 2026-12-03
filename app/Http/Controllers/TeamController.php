@@ -166,11 +166,15 @@ class TeamController extends Controller
 
         $validated = $request->validate([
             'response' => 'required|in:accepted,rejected',
+            'signed_contract' => 'nullable|required_if:response,accepted|file|mimes:pdf,doc,docx|max:20480',
+        ], [
+            'signed_contract.required_if' => 'Harap unggah dokumen kontrak kerja yang sudah ditandatangani sebelum menyetujui bergabung ke tim.',
         ]);
 
         $requestedStatus = $validated['response'];
+        $signedContractFile = $request->file('signed_contract');
 
-        $result = DB::transaction(function () use ($teamMember, $user, $requestedStatus) {
+        $result = DB::transaction(function () use ($teamMember, $user, $requestedStatus, $signedContractFile) {
             $lockedProject = Project::whereKey($teamMember->project_id)->lockForUpdate()->firstOrFail();
             $lockedMember = TeamMember::whereKey($teamMember->id)->lockForUpdate()->firstOrFail();
 
@@ -202,8 +206,18 @@ class TeamController extends Controller
                     ];
                 }
 
+                $signedDoc = $this->documentService->uploadVersion(
+                    $lockedMember,
+                    $signedContractFile,
+                    'kontrak',
+                    $user->id,
+                    'contracts'
+                );
+
                 $lockedMember->update([
                     'status' => 'accepted',
+                    'contract_file_path' => $signedDoc->file_path,
+                    'contract_original_name' => $signedDoc->original_name,
                     'responded_at' => Carbon::now(),
                 ]);
 

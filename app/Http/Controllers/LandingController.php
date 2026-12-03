@@ -53,7 +53,7 @@ class LandingController extends Controller
             ],
             'slide-2' => [
                 'badge' => '02 • Eksekusi WBS',
-                'title' => 'Kanban Tugas & Progres Real-time',
+                'title' => 'Papan Jadwal Tugas & Progres Real-time',
             ],
             'slide-3' => [
                 'badge' => '03 • Serah Terima',

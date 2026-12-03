@@ -102,9 +102,10 @@ class DynamicRoleLifecycleTest extends TestCase
         $member = TeamMember::where('project_id', $project->id)->where('user_id', $calonTim->id)->firstOrFail();
         $this->assertEquals('invited', $member->status);
 
-        // DINDA MENERIMA UNDANGAN & MENYETUJUI KONTRAK
+        // DINDA MENERIMA UNDANGAN & MENYETUJUI KONTRAK (WAJIB UNGGAH KONTRAK BERTANDATANGAN)
         $acceptRes = $this->actingAs($calonTim)->post(route('team.respond', $member), [
             'response' => 'accepted',
+            'signed_contract' => UploadedFile::fake()->create('Kontrak_Dinda_Signed.pdf', 150, 'application/pdf'),
         ]);
         $acceptRes->assertRedirect(route('dashboard'));
 
@@ -120,10 +121,11 @@ class DynamicRoleLifecycleTest extends TestCase
         // 6. PROYEK BERJALAN HINGGA SERAH TERIMA BAST (SELESAI)
         $project->update(['status' => 'handover']);
 
-        // PO MENYETUJUI BAST
+        // PO MENYETUJUI BAST (WAJIB UNGGAH BAST BERTANDATANGAN)
         $bastRes = $this->actingAs($po)->post(route('bast.review', $project), [
             'status' => 'approved',
             'notes' => 'Hasil pekerjaan sangat memuaskan dan memenuhi seluruh standar industri.',
+            'signed_file' => UploadedFile::fake()->create('BAST_Signed_PO.pdf', 200, 'application/pdf'),
         ]);
         $bastRes->assertRedirect();
 

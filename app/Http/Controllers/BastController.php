@@ -88,14 +88,27 @@ class BastController extends Controller
         $validated = $request->validate([
             'status' => 'required|in:approved,revision,rejected',
             'notes' => 'nullable|string',
+            'signed_file' => 'nullable|required_if:status,approved|file|mimes:pdf,doc,docx|max:20480',
+        ], [
+            'signed_file.required_if' => 'Harap unggah dokumen BAST yang sudah ditandatangani oleh PO sebelum menyetujui BAST.',
         ]);
+
+        if ($validated['status'] === 'approved' && $request->hasFile('signed_file')) {
+            $signedBastDoc = $this->documentService->uploadVersion(
+                $project,
+                $request->file('signed_file'),
+                'bast',
+                $user->id,
+                'bast'
+            );
+        }
 
         $this->approvalService->review(
             $project,
             'bast',
             $validated['status'],
             $user->id,
-            $validated['notes']
+            $validated['notes'] ?? null
         );
 
         if ($validated['status'] === 'approved') {

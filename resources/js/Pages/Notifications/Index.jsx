@@ -31,10 +31,10 @@ export default function NotificationsIndex({ notifications }) {
             <Head title="Inbox Notifikasi" />
 
             <div className="max-w-3xl mx-auto space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface p-6 rounded-xl border border-slate-200/80 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 genesis-card p-6">
                     <div>
-                        <h2 className="text-base font-extrabold text-logo-blue">Pemberitahuan Sistem (In-app Notifications)</h2>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <h2 className="font-display text-base font-bold text-text-main">Pemberitahuan Sistem (In-app Notifications)</h2>
+                        <p className="text-[13px] text-text-muted mt-0.5">
                             Notifikasi terkait tender, pengajuan dokumen, perubahan jadwal, dan tugas Anda.
                         </p>
                     </div>
@@ -44,14 +44,14 @@ export default function NotificationsIndex({ notifications }) {
                             <button
                                 type="button"
                                 onClick={markAllAsRead}
-                                className="px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition cursor-pointer"
+                                className="px-3 py-1.5 rounded-[6px] border border-border bg-surface hover:bg-page text-text-main font-medium text-[12px] transition cursor-pointer"
                             >
                                 Tandai Semua Dibaca
                             </button>
                             <button
                                 type="button"
                                 onClick={clearAll}
-                                className="px-3 py-1.5 rounded-md bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+                                className="px-3 py-1.5 rounded-[6px] border border-error/40 hover:bg-rose-50 text-error font-medium text-[12px] transition flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 <span>Bersihkan Semua</span>
@@ -60,14 +60,14 @@ export default function NotificationsIndex({ notifications }) {
                     )}
                 </div>
 
-                <div className="bg-surface rounded-xl border border-slate-200/80 shadow-xs overflow-hidden divide-y divide-slate-100">
+                <div className="genesis-card divide-y divide-border">
                     {items.length === 0 ? (
                         <div className="p-12 text-center">
-                            <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                                <Bell className="w-6 h-6" />
+                            <div className="w-11 h-11 rounded-[8px] bg-page border border-border text-neutral flex items-center justify-center mx-auto mb-3">
+                                <Bell className="w-5 h-5" />
                             </div>
-                            <h3 className="text-sm font-extrabold text-logo-blue">Inbox notifikasi kosong</h3>
-                            <p className="text-xs text-slate-500 mt-1">
+                            <h3 className="font-display text-sm font-bold text-text-main">Inbox notifikasi kosong</h3>
+                            <p className="text-[13px] text-text-muted mt-1">
                                 Belum ada pemberitahuan sistem terkait tender, dokumen, atau task Anda.
                             </p>
                         </div>
@@ -75,24 +75,24 @@ export default function NotificationsIndex({ notifications }) {
                         items.map((notif) => (
                             <div
                                 key={notif.id}
-                                className={`p-4 hover:bg-slate-50 transition flex items-start justify-between gap-4 ${
-                                    !notif.is_read ? 'bg-blue-50/20' : ''
+                                className={`p-4 hover:bg-page transition flex items-start justify-between gap-4 ${
+                                    !notif.is_read ? 'bg-[#0554F2]/[0.03]' : ''
                                 }`}
                             >
                                 <div className="space-y-1 flex-1">
                                     <div className="flex items-center gap-2">
-                                        {!notif.is_read && <span className="w-2 h-2 rounded-full bg-brand-orange shrink-0" />}
-                                        <h4 className="text-xs font-bold text-text-main">{notif.title}</h4>
-                                        <span className="text-[10px] text-slate-400 shrink-0">&bull; {notif.created_at_human}</span>
+                                        {!notif.is_read && <span className="w-2 h-2 rounded-full bg-warning shrink-0" />}
+                                        <h4 className="font-display text-[13px] font-bold text-text-main">{notif.title}</h4>
+                                        <span className="text-[11px] text-neutral shrink-0">&bull; {notif.created_at_human}</span>
                                     </div>
-                                    <p className="text-xs text-slate-600 pl-4 leading-relaxed">{notif.message}</p>
+                                    <p className="text-[13px] text-text-muted pl-4 leading-relaxed">{notif.message}</p>
                                 </div>
 
                                 <div className="shrink-0 flex items-center gap-2">
                                     {notif.link && (
                                         <Link
                                             href={notif.link}
-                                            className="px-3 py-1 rounded-md border border-accent text-accent hover:bg-accent hover:text-white font-bold text-xs transition flex items-center gap-1"
+                                            className="px-3 py-1.5 rounded-[6px] border border-border bg-surface hover:border-primary text-primary font-medium text-[12px] transition flex items-center gap-1"
                                         >
                                             <span>Buka</span>
                                             <span>&rarr;</span>
@@ -102,7 +102,7 @@ export default function NotificationsIndex({ notifications }) {
                                         <button
                                             type="button"
                                             onClick={() => markAsRead(notif)}
-                                            className="px-2 py-1 text-[11px] text-slate-500 hover:text-slate-800 font-medium rounded hover:bg-slate-100 transition cursor-pointer"
+                                            className="px-2 py-1 text-[11px] text-text-muted hover:text-text-main font-medium rounded-[6px] hover:bg-page transition cursor-pointer"
                                         >
                                             Tandai dibaca
                                         </button>
@@ -110,7 +110,7 @@ export default function NotificationsIndex({ notifications }) {
                                     <button
                                         type="button"
                                         onClick={() => destroyNotif(notif)}
-                                        className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                        className="p-1.5 rounded-[6px] text-neutral hover:text-error hover:bg-rose-50 transition cursor-pointer"
                                         title="Hapus notifikasi"
                                     >
                                         <Trash2 className="w-4 h-4" />

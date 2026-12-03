@@ -41,12 +41,12 @@ class Approval extends Model
     public function statusBadge(): array
     {
         return match ($this->status) {
-            'draft' => ['text' => 'Draft', 'class' => 'bg-slate-100 text-slate-700 border-slate-200'],
-            'submitted' => ['text' => 'Menunggu Review', 'class' => 'bg-orange-50 text-brand-orange border-orange-200 font-semibold'],
-            'revision' => ['text' => 'Perlu Revisi', 'class' => 'bg-amber-50 text-amber-800 border-amber-300 font-semibold'],
-            'approved' => ['text' => 'Disetujui', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold'],
-            'rejected' => ['text' => 'Ditolak', 'class' => 'bg-rose-50 text-rose-700 border-rose-200 font-semibold'],
-            default => ['text' => ucfirst($this->status), 'class' => 'bg-slate-100 text-slate-700 border-slate-200'],
+            'draft' => ['text' => 'Draft', 'class' => 'bg-slate-100 text-text-muted border-border rounded-full'],
+            'submitted' => ['text' => 'Menunggu Review', 'class' => 'bg-amber-50 text-amber-800 border-warning/30 rounded-full font-medium'],
+            'revision' => ['text' => 'Perlu Revisi', 'class' => 'bg-amber-50 text-amber-800 border-warning/30 rounded-full font-medium'],
+            'approved' => ['text' => 'Disetujui', 'class' => 'bg-emerald-50 text-emerald-700 border-success/30 rounded-full font-medium'],
+            'rejected' => ['text' => 'Ditolak', 'class' => 'bg-rose-50 text-rose-700 border-error/30 rounded-full font-medium'],
+            default => ['text' => ucfirst($this->status), 'class' => 'bg-slate-100 text-text-muted border-border rounded-full'],
         };
     }
 }

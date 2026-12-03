@@ -23,7 +23,7 @@ class ScheduleController extends Controller
         $user = Auth::user();
 
         if ($user->id !== $project->po_id && !$project->isMemberOrPm($user->id) && !$user->isSuperAdmin()) {
-            abort(403, 'Akses ditolak: Hanya pihak yang terlibat dalam proyek ini yang dapat melihat papan jadwal dan kanban.');
+            abort(403, 'Akses ditolak: Hanya pihak yang terlibat dalam proyek ini yang dapat melihat papan jadwal.');
         }
 
         $project->load([

@@ -5,7 +5,7 @@ export default function Pagination({ links = [] }) {
     if (!Array.isArray(links) || links.length <= 3) return null;
 
     return (
-        <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Pagination">
+        <nav className="flex flex-wrap items-center justify-end gap-1.5" aria-label="Pagination">
             {links.map((link, idx) => {
                 const label = (link.label || '')
                     .replace(/&laquo;/g, '«')
@@ -16,7 +16,7 @@ export default function Pagination({ links = [] }) {
                     return (
                         <span
                             key={idx}
-                            className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-400 text-xs font-semibold cursor-not-allowed"
+                            className="px-2.5 py-1.5 rounded-[6px] border border-border bg-page text-neutral text-[12px] font-medium cursor-not-allowed"
                         >
                             {label}
                         </span>
@@ -28,10 +28,10 @@ export default function Pagination({ links = [] }) {
                         key={idx}
                         href={link.url}
                         preserveScroll
-                        className={`px-2.5 py-1.5 rounded-md border text-xs font-bold transition ${
+                        className={`px-2.5 py-1.5 rounded-[6px] border text-[12px] font-medium transition ${
                             link.active
-                                ? 'bg-accent border-accent text-white shadow-2xs'
-                                : 'bg-surface border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-accent'
+                                ? 'bg-primary border-primary text-white'
+                                : 'bg-surface border-border text-text-muted hover:bg-page hover:text-primary'
                         }`}
                     >
                         {label}

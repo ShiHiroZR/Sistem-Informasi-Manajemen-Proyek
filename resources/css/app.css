@@ -6,43 +6,122 @@
 @source '../js/**/*.jsx';
 
 @theme {
-    --font-sans: 'Barlow', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-display: 'General Sans', 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    --color-primary: #151098;
-    --color-primary-hover: #100c7e;
-    --color-primary-dark: #0d0a5e;
-    --color-primary-light: #2a25b8;
+    /* Genesis + DISVA Color System */
+    --color-primary: #0554F2;
+    --color-primary-hover: #0443C4;
+    --color-primary-dark: #151098;
+    --color-primary-light: #3575f5;
 
     --color-accent: #0554F2;
-    --color-accent-hover: #0443c2;
+    --color-accent-hover: #0443C4;
     --color-accent-light: #3575f5;
+
+    --color-brand: #151098;
+    --color-logo-navy: #143E77;
+    --color-logo-blue: #0A0A0A;
+    --color-logo-blue-hover: #143E77;
 
     --color-brand-orange: #F38504;
     --color-brand-orange-hover: #d47403;
     --color-brand-orange-light: #fef3e6;
 
-    --color-logo-blue: #143E77;
-    --color-logo-blue-hover: #0f2f5b;
-
+    --color-neutral: #9C9C9C;
+    --color-page: #FAFAFA;
     --color-surface: #FFFFFF;
-    --color-page: #F5F6FA;
-    --color-text-main: #1D2327;
-    --color-text-muted: #64748B;
+    --color-text-main: #0A0A0A;
+    --color-text-muted: #6B6B6B;
+    --color-border: #E8E8EC;
+
+    --color-success: #10B981;
+    --color-warning: #F38504;
+    --color-error: #EF4444;
 }
 
 :root {
-    --primary: #151098;
-    --accent: #0554F2;
-    --brand-orange: #F38504;
-    --logo-blue: #143E77;
+    --primary: #0554F2;
+    --primary-hover: #0443C4;
+    --brand: #151098;
+    --logo-navy: #143E77;
+    --neutral: #9C9C9C;
+    --page-bg: #FAFAFA;
     --surface: #FFFFFF;
-    --page-bg: #F5F6FA;
-    --text-main: #1D2327;
+    --text-main: #0A0A0A;
+    --text-muted: #6B6B6B;
+    --border-color: #E8E8EC;
+    --success: #10B981;
+    --warning: #F38504;
+    --error: #EF4444;
 }
 
-body {
-    background-color: #F5F6FA;
-    color: #1D2327;
-    font-family: 'Barlow', system-ui, sans-serif;
+@layer base {
+    body {
+        background-color: #FAFAFA;
+        color: #0A0A0A;
+        font-family: var(--font-sans);
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+        font-family: var(--font-display);
+        letter-spacing: -0.03em;
+    }
+
+    input:not([type='file']):not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+        border-color: #E8E8EC;
+        border-radius: 6px;
+        transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    input:not([type='file']):not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+    select:focus,
+    textarea:focus {
+        border-color: #0554F2;
+        box-shadow: 0 0 0 3px rgba(5, 84, 242, 0.12);
+        outline: none;
+    }
 }
 
+.genesis-dot-grid {
+    background-color: #151098;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+.genesis-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E8E8EC;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.genesis-card-interactive {
+    background-color: #FFFFFF;
+    border: 1px solid #E8E8EC;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.genesis-card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+.genesis-btn-primary {
+    background-color: #0554F2;
+    color: #FFFFFF;
+    border-radius: 6px;
+    font-weight: 500;
+    transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.genesis-btn-primary:hover:not(:disabled) {
+    background-color: #0443C4;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(5, 84, 242, 0.35);
+}

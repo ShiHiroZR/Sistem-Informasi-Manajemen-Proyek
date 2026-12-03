@@ -212,17 +212,17 @@ class Project extends Model
     public function statusBadge(): array
     {
         return match ($this->status) {
-            'draft' => ['text' => 'Draft', 'class' => 'bg-slate-100 text-slate-700 border-slate-200'],
-            'open_bidding' => ['text' => 'Open Bidding', 'class' => 'bg-blue-50 text-accent border-blue-200 font-semibold'],
-            'closed' => ['text' => 'Bidding Closed', 'class' => 'bg-slate-100 text-slate-700 border-slate-300'],
-            'awarded' => ['text' => 'PM Dipilih (Awarded)', 'class' => 'bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold'],
-            'planning' => ['text' => 'Planning', 'class' => 'bg-blue-50 text-logo-blue border-blue-200 font-semibold'],
-            'on_going' => ['text' => 'On Going', 'class' => 'bg-blue-50 text-blue-700 border-blue-300 font-semibold'],
-            'handover' => ['text' => 'Handover (BAST)', 'class' => 'bg-amber-50 text-amber-800 border-amber-300 font-semibold'],
-            'selesai' => ['text' => 'Selesai (Arsip)', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-300 font-bold'],
-            'on_hold' => ['text' => 'On Hold', 'class' => 'bg-orange-50 text-brand-orange border-orange-200 font-semibold'],
-            'cancelled' => ['text' => 'Dibatalkan', 'class' => 'bg-rose-50 text-rose-700 border-rose-200 font-semibold'],
-            default => ['text' => ucfirst(str_replace('_', ' ', $this->status)), 'class' => 'bg-slate-100 text-slate-700 border-slate-200'],
+            'draft' => ['text' => 'Draft', 'class' => 'bg-slate-100 text-text-muted border-border rounded-full font-medium'],
+            'open_bidding' => ['text' => 'Open Bidding', 'class' => 'bg-amber-50 text-amber-800 border-warning/30 rounded-full font-medium'],
+            'closed' => ['text' => 'Bidding Closed', 'class' => 'bg-slate-100 text-text-muted border-border rounded-full font-medium'],
+            'awarded' => ['text' => 'PM Dipilih (Awarded)', 'class' => 'bg-emerald-50 text-emerald-700 border-success/30 rounded-full font-medium'],
+            'planning' => ['text' => 'Planning', 'class' => 'bg-[#0554F2]/[0.08] text-primary border-primary/25 rounded-full font-medium'],
+            'on_going' => ['text' => 'On Going', 'class' => 'bg-[#0554F2]/[0.08] text-primary border-primary/25 rounded-full font-medium'],
+            'handover' => ['text' => 'Handover (BAST)', 'class' => 'bg-amber-50 text-amber-800 border-warning/30 rounded-full font-medium'],
+            'selesai' => ['text' => 'Selesai (Arsip)', 'class' => 'bg-emerald-50 text-emerald-700 border-success/30 rounded-full font-medium'],
+            'on_hold' => ['text' => 'On Hold', 'class' => 'bg-amber-50 text-amber-800 border-warning/30 rounded-full font-medium'],
+            'cancelled' => ['text' => 'Dibatalkan', 'class' => 'bg-rose-50 text-rose-700 border-error/30 rounded-full font-medium'],
+            default => ['text' => ucfirst(str_replace('_', ' ', $this->status)), 'class' => 'bg-slate-100 text-text-muted border-border rounded-full font-medium'],
         };
     }
 
@@ -250,7 +250,7 @@ class Project extends Model
                         'label' => '👥 Rekrut Anggota Tim',
                         'url' => route('projects.show', $this) . '#section-kontrak',
                         'stage' => 'rekrut_tim',
-                        'class' => 'bg-brand-orange hover:bg-brand-orange-hover text-white shadow-xs',
+                        'class' => 'genesis-btn-primary',
                         'hint' => $hint,
                     ];
                 }
@@ -261,18 +261,18 @@ class Project extends Model
                         'label' => '🎓 Serah Terima',
                         'url' => route('projects.show', $this) . '#section-bast',
                         'stage' => 'bast',
-                        'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs',
+                        'class' => 'genesis-btn-primary',
                         'hint' => 'Tahap 3: Pengerjaan 100% tuntas, ajukan BAST',
                     ];
                 }
 
-                // Tahap 2: Tim sudah ada dan progres berjalan -> Langsung ke Papan Kanban
+                // Tahap 2: Tim sudah ada dan progres berjalan -> Langsung ke Papan Jadwal
                 return [
-                    'label' => '📋 Papan Jadwal & Kanban',
+                    'label' => '📋 Papan Jadwal',
                     'url' => route('schedules.index', $this),
                     'stage' => 'kanban',
-                    'class' => 'bg-accent hover:bg-accent-hover text-white shadow-xs',
-                    'hint' => 'Tahap 2: Pengerjaan task & papan kanban',
+                    'class' => 'genesis-btn-primary',
+                    'hint' => 'Tahap 2: Pengerjaan task & papan jadwal',
                 ];
             }
 
@@ -282,7 +282,7 @@ class Project extends Model
                         'label' => '⚠️ Revisi Dokumen BAST',
                         'url' => route('projects.show', $this) . '#section-bast',
                         'stage' => 'handover',
-                        'class' => 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs',
+                        'class' => 'border border-error/40 text-error bg-rose-50 hover:bg-rose-100 rounded-[6px] font-medium',
                         'hint' => 'PO meminta revisi BAST — lihat catatan & unggah ulang',
                     ];
                 }
@@ -291,7 +291,7 @@ class Project extends Model
                     'label' => '📄 Pantau Pengesahan BAST',
                     'url' => route('projects.show', $this) . '#section-bast',
                     'stage' => 'handover',
-                    'class' => 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs',
+                    'class' => 'border border-border bg-surface hover:bg-page text-text-main rounded-[6px] font-medium',
                     'hint' => 'Menunggu verifikasi BAST oleh Product Owner',
                 ];
             }
@@ -301,7 +301,7 @@ class Project extends Model
                     'label' => '📁 Lihat Arsip Proyek',
                     'url' => route('projects.show', $this),
                     'stage' => 'arsip',
-                    'class' => 'bg-slate-700 hover:bg-slate-800 text-white shadow-xs',
+                    'class' => 'border border-border bg-surface hover:bg-page text-text-main rounded-[6px] font-medium',
                     'hint' => 'Proyek telah selesai & diarsipkan',
                 ];
             }
@@ -311,11 +311,11 @@ class Project extends Model
         if ($user && $this->isMemberOrPm($user->id) && $user->id !== $this->pm_id) {
             if ($this->status === 'on_going') {
                 return [
-                    'label' => '📋 Papan Jadwal & Kanban',
+                    'label' => '📋 Papan Jadwal',
                     'url' => route('schedules.index', $this),
                     'stage' => 'kanban',
-                    'class' => 'bg-accent hover:bg-accent-hover text-white shadow-xs',
-                    'hint' => 'Buka papan kanban untuk melihat & memperbarui task',
+                    'class' => 'genesis-btn-primary',
+                    'hint' => 'Buka papan jadwal untuk melihat & memperbarui task',
                 ];
             }
 
@@ -323,7 +323,7 @@ class Project extends Model
                 'label' => 'Lihat Detail Proyek',
                 'url' => route('projects.show', $this),
                 'stage' => 'detail',
-                'class' => 'bg-accent hover:bg-accent-hover text-white shadow-xs',
+                'class' => 'border border-border bg-surface hover:bg-page text-text-main rounded-[6px] font-medium',
                 'hint' => 'Buka detail proyek',
             ];
         }
@@ -335,7 +335,7 @@ class Project extends Model
                     'label' => '🚀 Kelola & Buka Bidding',
                     'url' => route('projects.show', $this),
                     'stage' => 'draft',
-                    'class' => 'bg-accent hover:bg-accent-hover text-white shadow-xs',
+                    'class' => 'genesis-btn-primary',
                     'hint' => 'Periksa draf & buka bidding ke user',
                 ];
             }
@@ -345,17 +345,17 @@ class Project extends Model
                     'label' => '📥 Evaluasi Proposal Bidding',
                     'url' => route('projects.show', $this) . '#po-tender-board',
                     'stage' => 'bidding',
-                    'class' => 'bg-accent hover:bg-accent-hover text-white shadow-xs',
+                    'class' => 'genesis-btn-primary',
                     'hint' => 'Tinjau proposal calon PM & tetapkan pemenang',
                 ];
             }
 
             if ($this->status === 'on_going') {
                 return [
-                    'label' => '📋 Pantau Papan Kanban',
+                    'label' => '📋 Pantau Papan Jadwal',
                     'url' => route('schedules.index', $this),
                     'stage' => 'kanban',
-                    'class' => 'bg-accent hover:bg-accent-hover text-white shadow-xs',
+                    'class' => 'genesis-btn-primary',
                     'hint' => 'Pantau kemajuan pengerjaan proyek',
                 ];
             }
@@ -365,7 +365,7 @@ class Project extends Model
                     'label' => '🎓 Periksa & Sahkan BAST',
                     'url' => route('projects.show', $this) . '#section-bast',
                     'stage' => 'bast',
-                    'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs',
+                    'class' => 'genesis-btn-primary',
                     'hint' => 'Verifikasi serah terima BAST',
                 ];
             }
@@ -378,7 +378,7 @@ class Project extends Model
                     'label' => 'Lihat Detail Proyek',
                     'url' => route('projects.show', $this),
                     'stage' => 'detail',
-                    'class' => 'border border-accent text-accent hover:bg-accent hover:text-white shadow-xs',
+                    'class' => 'border border-border bg-surface hover:border-primary hover:text-primary text-text-main rounded-[6px] font-medium',
                     'hint' => 'Mode pantau — Anda sedang berada di proyek aktif',
                 ];
             }
@@ -387,7 +387,7 @@ class Project extends Model
                 'label' => '🚀 Ajukan Proposal Bidding',
                 'url' => route('projects.show', $this) . '#bidding-form-wrapper',
                 'stage' => 'bidding',
-                'class' => 'bg-accent hover:bg-accent-hover text-white shadow-xs',
+                'class' => 'genesis-btn-primary',
                 'hint' => 'Pelajari kebutuhan & ajukan proposal',
             ];
         }
@@ -396,7 +396,7 @@ class Project extends Model
             'label' => 'Lihat Detail Proyek',
             'url' => route('projects.show', $this),
             'stage' => 'detail',
-            'class' => 'border border-accent text-accent hover:bg-accent hover:text-white shadow-xs',
+            'class' => 'border border-border bg-surface hover:border-primary hover:text-primary text-text-main rounded-[6px] font-medium',
             'hint' => 'Buka detail proyek',
         ];
     }

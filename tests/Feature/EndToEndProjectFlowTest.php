@@ -145,6 +145,7 @@ class EndToEndProjectFlowTest extends TestCase
         // -------------------------------------------------------------
         $respondResponse = $this->actingAs($userBiasa)->post(route('team.respond', $teamMember), [
             'response' => 'accepted',
+            'signed_contract' => UploadedFile::fake()->create('Kontrak_User_Signed.pdf', 150, 'application/pdf'),
         ]);
         $respondResponse->assertRedirect();
 
@@ -271,6 +272,7 @@ class EndToEndProjectFlowTest extends TestCase
         $finalApproval = $this->actingAs($po)->post(route('bast.review', $project), [
             'status' => 'approved',
             'notes' => 'Pekerjaan dinyatakan selesai sempurna dan diterima dengan baik.',
+            'signed_file' => UploadedFile::fake()->create('BAST_Signed_PO.pdf', 300, 'application/pdf'),
         ]);
         $finalApproval->assertRedirect();
 

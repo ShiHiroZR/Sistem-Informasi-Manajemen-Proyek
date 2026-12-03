@@ -21,31 +21,13 @@ export default function AppLayout({ pageTitle = 'Dashboard', children }) {
     const user = auth?.user;
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
-    const roleBadgeClass =
-        user?.role === 'superadmin'
-            ? 'bg-rose-500/30 text-rose-200 border border-rose-400/40'
-            : user?.role === 'po'
-            ? 'bg-blue-400/30 text-blue-100 border border-blue-300/40'
-            : user?.role === 'pm'
-            ? 'bg-emerald-400/30 text-emerald-100 border border-emerald-300/40'
-            : user?.role === 'tim'
-            ? 'bg-purple-400/30 text-purple-100 border border-purple-300/40'
-            : 'bg-amber-400/30 text-amber-100 border border-amber-300/40';
-
-    const avatarColors = [
-        'bg-primary/10 text-primary',
-        'bg-emerald-100 text-emerald-700',
-        'bg-purple-100 text-purple-700',
-        'bg-amber-100 text-amber-700',
-    ];
-    const avatarHash = (user?.name || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-    const topbarAvatarClass = avatarColors[avatarHash % avatarColors.length];
-
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
 
     const navLinkClass = (active) =>
-        `flex items-center gap-3 px-3 py-2.5 rounded-md transition ${
-            active ? 'bg-accent text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white'
+        `flex items-center gap-3 px-3 py-2 rounded-[6px] text-[14px] font-medium transition ${
+            active
+                ? 'bg-primary text-white'
+                : 'text-white/80 hover:bg-white/10 hover:text-white'
         }`;
 
     return (
@@ -57,26 +39,28 @@ export default function AppLayout({ pageTitle = 'Dashboard', children }) {
                 />
             )}
 
-            {/* SIDEBAR NAVIGASI DISVA */}
+            {/* SIDEBAR NAVIGASI (DISVA BRAND NAVY) */}
             <aside
-                className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-40 w-64 h-screen bg-primary text-white flex flex-col shrink-0 border-r border-primary-dark select-none shadow-md transition-transform duration-200 ease-in-out lg:translate-x-0 ${
-                    sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+                className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-40 w-64 h-screen bg-logo-navy text-white flex flex-col shrink-0 border-r border-white/10 select-none transition-transform duration-200 ease-in-out lg:translate-x-0 ${
+                    sidebarOpen ? 'translate-x-0 shadow-lg lg:shadow-none' : '-translate-x-full'
                 }`}
             >
-                <div className="h-16 shrink-0 flex items-center justify-between px-6 bg-primary-dark border-b border-white/10">
+                <div className="h-14 shrink-0 flex items-center justify-between px-5 border-b border-white/10">
                     <a href="/" className="flex items-center gap-3 hover:opacity-90 transition" title="Ke Landing Page">
-                        <div className="w-9 h-9 rounded-md overflow-hidden flex items-center justify-center shrink-0 bg-white p-1 shadow-sm">
+                        <div className="w-8 h-8 rounded-[6px] overflow-hidden flex items-center justify-center shrink-0 bg-surface p-1">
                             <img src="/images/logo-disva.png" alt="Logo DISVA" className="w-full h-full object-contain" />
                         </div>
                         <div>
-                            <h1 className="text-base font-extrabold tracking-wider text-white">DISVA</h1>
-                            <p className="text-[11px] text-blue-200 font-medium">SIM Proyek</p>
+                            <span className="block font-display text-[15px] font-bold tracking-tight text-white leading-none">
+                                DISVA
+                            </span>
+                            <span className="block text-[11px] text-white/70 font-medium mt-0.5">SIM Proyek</span>
                         </div>
                     </a>
                     <button
                         type="button"
                         onClick={() => setSidebarOpen(false)}
-                        className="lg:hidden p-1.5 rounded-md text-white/70 hover:text-white hover:bg-white/10 transition"
+                        className="lg:hidden p-1.5 rounded-[6px] text-white/75 hover:text-white hover:bg-white/10 transition"
                         aria-label="Tutup Menu"
                     >
                         <X className="w-4 h-4" />
@@ -84,55 +68,53 @@ export default function AppLayout({ pageTitle = 'Dashboard', children }) {
                 </div>
 
                 {user && (
-                    <div className="p-3.5 mx-3 my-3 shrink-0 bg-white/10 rounded-lg border border-white/15">
+                    <div className="p-3 mx-3 my-3 shrink-0 bg-white/10 rounded-[8px] border border-white/15">
                         <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-md bg-accent text-white flex items-center justify-center font-bold uppercase text-xs shadow-xs shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-medium uppercase text-xs shrink-0">
                                 {user.name.slice(0, 2)}
                             </div>
                             <div className="overflow-hidden flex-1">
-                                <p className="text-xs font-semibold text-white truncate">{user.name}</p>
-                                <div className="flex items-center gap-1.5 mt-0.5">
-                                    <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-md uppercase tracking-wider ${roleBadgeClass}`}>
-                                        {user.role_label}
-                                    </span>
-                                </div>
+                                <p className="text-[13px] font-medium text-white truncate">{user.name}</p>
+                                <span className="inline-block mt-1 px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-white/15 text-white/95 border border-white/20">
+                                    {user.role_label}
+                                </span>
                             </div>
                         </div>
                     </div>
                 )}
 
-                <nav className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-1.5 text-xs font-medium">
+                <nav className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-1">
                     <Link href="/dashboard" className={navLinkClass(currentPath.startsWith('/dashboard'))}>
-                        <LayoutDashboard className="w-4 h-4 opacity-90" />
+                        <LayoutDashboard className="w-4 h-4 shrink-0" />
                         <span>Dashboard</span>
                     </Link>
 
                     <Link href="/projects" className={navLinkClass(currentPath.startsWith('/projects'))}>
-                        <FolderKanban className="w-4 h-4 opacity-90" />
+                        <FolderKanban className="w-4 h-4 shrink-0" />
                         <span>Daftar Proyek</span>
                     </Link>
 
                     {(user?.is_superadmin || user?.is_po || user?.is_pm) && (
                         <Link href="/templates" className={navLinkClass(currentPath.startsWith('/templates'))}>
-                            <FileText className="w-4 h-4 opacity-90" />
+                            <FileText className="w-4 h-4 shrink-0" />
                             <span>Template Dokumen</span>
                         </Link>
                     )}
 
                     <Link
                         href="/notifications"
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-md transition ${
+                        className={`flex items-center justify-between px-3 py-2 rounded-[6px] text-[14px] font-medium transition ${
                             currentPath.startsWith('/notifications')
-                                ? 'bg-accent text-white font-semibold shadow-xs'
+                                ? 'bg-primary text-white'
                                 : 'text-white/80 hover:bg-white/10 hover:text-white'
                         }`}
                     >
                         <div className="flex items-center gap-3">
-                            <Bell className="w-4 h-4 opacity-90" />
+                            <Bell className="w-4 h-4 shrink-0" />
                             <span>Notifikasi</span>
                         </div>
                         {unreadNotificationsCount > 0 && (
-                            <span className="px-2 py-0.5 text-[10px] font-bold bg-brand-orange text-white rounded-full">
+                            <span className="px-2 py-0.5 text-[11px] font-medium bg-warning text-white rounded-full leading-none">
                                 {unreadNotificationsCount}
                             </span>
                         )}
@@ -140,15 +122,15 @@ export default function AppLayout({ pageTitle = 'Dashboard', children }) {
 
                     {user?.is_superadmin && (
                         <>
-                            <div className="pt-4 pb-1 px-3 text-[10px] font-bold tracking-wider text-blue-200/70 uppercase">
+                            <div className="pt-4 pb-1 px-3 text-[11px] font-medium tracking-wider text-white/50 uppercase">
                                 Administrasi Sistem
                             </div>
                             <Link href="/users" className={navLinkClass(currentPath.startsWith('/users'))}>
-                                <Users className="w-4 h-4 opacity-90" />
+                                <Users className="w-4 h-4 shrink-0" />
                                 <span>Kelola Pengguna</span>
                             </Link>
                             <Link href="/audit-logs" className={navLinkClass(currentPath.startsWith('/audit-logs'))}>
-                                <ClipboardList className="w-4 h-4 opacity-90" />
+                                <ClipboardList className="w-4 h-4 shrink-0" />
                                 <span>Audit Log</span>
                             </Link>
                         </>
@@ -160,7 +142,7 @@ export default function AppLayout({ pageTitle = 'Dashboard', children }) {
                         <input type="hidden" name="_token" value={csrf_token || ''} />
                         <button
                             type="submit"
-                            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs text-white/70 hover:bg-rose-500/20 hover:text-white transition font-medium cursor-pointer"
+                            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[6px] text-[13px] text-white/80 hover:text-white hover:bg-white/10 transition font-medium cursor-pointer"
                         >
                             <LogOut className="w-4 h-4" />
                             <span>Keluar (Logout)</span>
@@ -171,40 +153,40 @@ export default function AppLayout({ pageTitle = 'Dashboard', children }) {
 
             {/* CONTENT WRAPPER */}
             <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-                <header className="h-16 bg-surface border-b border-slate-200/80 px-4 lg:px-8 flex items-center justify-between sticky top-0 z-20 shadow-xs">
+                <header className="h-14 bg-surface/90 backdrop-blur-md border-b border-border px-4 lg:px-6 flex items-center justify-between sticky top-0 z-20">
                     <div className="flex items-center gap-3 min-w-0">
                         <button
                             type="button"
                             onClick={() => setSidebarOpen(true)}
-                            className="lg:hidden p-2 rounded-md text-slate-500 hover:bg-slate-100 hover:text-accent active:scale-95 transition"
+                            className="lg:hidden p-2 rounded-[6px] text-text-muted hover:bg-slate-100 hover:text-primary transition"
                             aria-label="Buka Menu"
                         >
                             <Menu className="w-5 h-5" />
                         </button>
-                        <h2 className="text-sm lg:text-base font-bold text-logo-blue truncate">{pageTitle}</h2>
+                        <h2 className="font-display text-sm lg:text-base font-bold text-text-main truncate">{pageTitle}</h2>
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
                         <Link
                             href="/notifications"
-                            className="relative p-2 text-slate-500 hover:text-accent hover:bg-slate-100 rounded-md transition"
+                            className="relative p-2 text-text-muted hover:text-primary hover:bg-slate-100/70 rounded-[6px] transition"
                             title="Notifikasi"
                         >
                             <Bell className="w-5 h-5" />
                             {unreadNotificationsCount > 0 && (
-                                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 text-[10px] font-black bg-brand-orange text-white rounded-full ring-2 ring-white flex items-center justify-center leading-none">
+                                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 text-[10px] font-medium bg-warning text-white rounded-full ring-2 ring-surface flex items-center justify-center leading-none">
                                     {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
                                 </span>
                             )}
                         </Link>
 
                         {user && (
-                            <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+                            <div className="flex items-center gap-2.5 pl-3 border-l border-border">
                                 <div className="text-right hidden sm:block">
-                                    <p className="text-xs font-semibold text-text-main">{user.name}</p>
-                                    <p className="text-[10px] text-slate-400 font-medium">{user.role_label}</p>
+                                    <p className="text-[13px] font-medium text-text-main leading-tight">{user.name}</p>
+                                    <p className="text-[11px] text-text-muted">{user.role_label}</p>
                                 </div>
-                                <div className={`w-8 h-8 rounded-md ${topbarAvatarClass} font-bold flex items-center justify-center text-xs uppercase shrink-0`}>
+                                <div className="w-8 h-8 rounded-full bg-slate-100 border border-border text-text-main font-medium flex items-center justify-center text-xs uppercase shrink-0">
                                     {user.name.slice(0, 2)}
                                 </div>
                             </div>
@@ -212,29 +194,29 @@ export default function AppLayout({ pageTitle = 'Dashboard', children }) {
                     </div>
                 </header>
 
-                <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-5">
+                <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
                     {flash?.success && (
-                        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2.5 shadow-xs">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                            <span className="font-semibold">{flash.success}</span>
+                        <div className="p-3.5 rounded-[8px] bg-emerald-50 border border-success/30 text-emerald-900 text-[13px] flex items-center gap-2.5">
+                            <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+                            <span className="font-medium">{flash.success}</span>
                         </div>
                     )}
                     {flash?.error && (
-                        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-center gap-2.5 shadow-xs">
-                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                            <span className="font-semibold">{flash.error}</span>
+                        <div className="p-3.5 rounded-[8px] bg-rose-50 border border-error/30 text-rose-900 text-[13px] flex items-center gap-2.5">
+                            <AlertCircle className="w-4 h-4 text-error shrink-0" />
+                            <span className="font-medium">{flash.error}</span>
                         </div>
                     )}
                     {flash?.warning && (
-                        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2.5 shadow-xs">
-                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span className="font-semibold">{flash.warning}</span>
+                        <div className="p-3.5 rounded-[8px] bg-amber-50 border border-warning/30 text-amber-900 text-[13px] flex items-center gap-2.5">
+                            <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+                            <span className="font-medium">{flash.warning}</span>
                         </div>
                     )}
                     {flash?.info && (
-                        <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center gap-2.5 shadow-xs">
-                            <Info className="w-4 h-4 text-blue-600 shrink-0" />
-                            <span className="font-semibold">{flash.info}</span>
+                        <div className="p-3.5 rounded-[8px] bg-[#0554F2]/[0.08] border border-primary/25 text-primary text-[13px] flex items-center gap-2.5">
+                            <Info className="w-4 h-4 text-primary shrink-0" />
+                            <span className="font-medium">{flash.info}</span>
                         </div>
                     )}
 

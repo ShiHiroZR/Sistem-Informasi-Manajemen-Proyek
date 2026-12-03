@@ -174,7 +174,7 @@ class User extends Authenticatable
 
         return self::whereIn('role', ['user', 'tim'])
             ->whereNotIn('id', array_filter([$project->po_id, $project->pm_id]))
-            ->whereNotIn('id', $project->teamMembers->pluck('user_id'))
+            ->whereNotIn('id', $project->teamMembers->whereIn('status', ['accepted', 'invited'])->pluck('user_id'))
             ->whereDoesntHave('ledProjects', function ($q) {
                 $q->whereIn('status', ['open_bidding', 'on_going', 'handover']);
             })
@@ -202,7 +202,7 @@ class User extends Authenticatable
             if ($this->id === $targetProject->po_id || $this->id === $targetProject->pm_id) {
                 return false;
             }
-            if ($targetProject->teamMembers()->where('user_id', $this->id)->exists()) {
+            if ($targetProject->teamMembers()->where('user_id', $this->id)->whereIn('status', ['accepted', 'invited'])->exists()) {
                 return false;
             }
         }

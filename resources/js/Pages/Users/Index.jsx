@@ -5,11 +5,11 @@ import AppLayout from '../../Layouts/AppLayout';
 import Pagination from '../../Components/Pagination';
 
 const ROLE_BADGE = {
-    superadmin: 'bg-rose-50 text-rose-700 border-rose-200',
-    po: 'bg-blue-50 text-logo-blue border-blue-200',
-    pm: 'bg-emerald-50 text-emerald-700 border-emerald-300',
-    tim: 'bg-blue-50 text-accent border-blue-200',
-    user: 'bg-orange-50 text-brand-orange border-orange-200',
+    superadmin: 'bg-rose-50 text-rose-700 border-error/30',
+    po: 'bg-[#0554F2]/[0.08] text-primary border-primary/20',
+    pm: 'bg-emerald-50 text-emerald-700 border-success/30',
+    tim: 'bg-slate-100 text-text-main border-border',
+    user: 'bg-amber-50 text-amber-800 border-warning/30',
 };
 
 function UserRow({ u }) {
@@ -35,29 +35,29 @@ function UserRow({ u }) {
     };
 
     return (
-        <tr className="hover:bg-slate-50/60 transition">
-            <td className="p-4">
+        <tr className="hover:bg-page transition">
+            <td className="px-4 py-3">
                 <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-primary/10 font-bold text-primary flex items-center justify-center text-xs uppercase">
+                    <div className="w-8 h-8 rounded-full bg-page border border-border font-medium text-text-main flex items-center justify-center text-xs uppercase shrink-0">
                         {u.name.slice(0, 2)}
                     </div>
                     <div>
-                        <p className="font-extrabold text-text-main">{u.name}</p>
-                        <p className="text-slate-400 text-[11px]">{u.email}</p>
+                        <p className="font-medium text-text-main text-[13px]">{u.name}</p>
+                        <p className="text-text-muted text-[11px]">{u.email}</p>
                     </div>
                 </div>
             </td>
-            <td className="p-4">
-                <span className={`px-2.5 py-0.5 font-bold rounded-md border text-[11px] ${ROLE_BADGE[u.role] || ROLE_BADGE.user}`}>
+            <td className="px-4 py-3">
+                <span className={`px-2.5 py-0.5 font-medium rounded-full border text-[11px] ${ROLE_BADGE[u.role] || ROLE_BADGE.user}`}>
                     {u.role_label}
                 </span>
             </td>
-            <td className="p-4">
+            <td className="px-4 py-3">
                 <form onSubmit={handleUpdateRole} className="flex items-center gap-2">
                     <select
                         value={selectedRole}
                         onChange={(e) => setSelectedRole(e.target.value)}
-                        className="px-2 py-1 border rounded-md text-[11px] bg-white outline-none focus:border-accent"
+                        className="px-2.5 py-1 border border-border rounded-[6px] text-[12px] bg-surface"
                     >
                         <option value="superadmin">Superadmin</option>
                         <option value="po">PO</option>
@@ -68,25 +68,25 @@ function UserRow({ u }) {
                     <button
                         type="submit"
                         disabled={updating}
-                        className="px-2.5 py-1 bg-logo-blue text-white rounded-md text-[11px] font-bold hover:bg-logo-blue-hover transition cursor-pointer"
+                        className="px-2.5 py-1 border border-border bg-surface hover:border-primary text-primary rounded-[6px] text-[12px] font-medium transition cursor-pointer"
                     >
                         Update
                     </button>
                 </form>
             </td>
-            <td className="p-4 text-slate-400 text-[11px]">{u.created_at_label}</td>
-            <td className="p-4 text-center">
+            <td className="px-4 py-3 text-neutral font-mono text-[11px]">{u.created_at_label}</td>
+            <td className="px-4 py-3 text-center">
                 {u.can_delete ? (
                     <button
                         type="button"
                         onClick={handleDelete}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-bold text-[11px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-error/40 hover:bg-rose-50 text-error font-medium text-[12px] transition cursor-pointer"
                     >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Hapus</span>
                     </button>
                 ) : (
-                    <span className="text-[11px] text-slate-300 italic">&mdash;</span>
+                    <span className="text-[11px] text-neutral italic">&mdash;</span>
                 )}
             </td>
         </tr>
@@ -135,10 +135,10 @@ export default function UsersIndex({ users, filters = {} }) {
             <Head title="Kelola Pengguna Sistem" />
 
             <div className="space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface p-6 rounded-xl border border-slate-200/80 shadow-xs">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 genesis-card p-6">
                     <div>
-                        <h2 className="text-base font-extrabold text-logo-blue">Manajemen Pengguna &amp; Penugasan Role</h2>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <h2 className="font-display text-base font-bold text-text-main">Manajemen Pengguna &amp; Penugasan Role</h2>
+                        <p className="text-[13px] text-text-muted mt-0.5">
                             Superadmin mengelola akun Project Owner, calon Project Manager, dan anggota tim.
                         </p>
                     </div>
@@ -150,12 +150,12 @@ export default function UsersIndex({ users, filters = {} }) {
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Cari nama / email..."
-                                className="px-3 py-1.5 rounded-md border text-xs outline-none focus:border-accent"
+                                className="px-3 py-1.5 rounded-[6px] border border-border text-[13px] bg-surface"
                             />
                             <select
                                 value={roleFilter}
                                 onChange={(e) => setRoleFilter(e.target.value)}
-                                className="px-2.5 py-1.5 rounded-md border text-xs bg-white outline-none focus:border-accent"
+                                className="px-2.5 py-1.5 rounded-[6px] border border-border text-[13px] bg-surface"
                             >
                                 <option value="">Semua Role</option>
                                 <option value="superadmin">Superadmin</option>
@@ -166,7 +166,7 @@ export default function UsersIndex({ users, filters = {} }) {
                             </select>
                             <button
                                 type="submit"
-                                className="px-3 py-1.5 rounded-md border border-slate-300 bg-page hover:bg-slate-100 text-xs font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                                className="px-3 py-1.5 rounded-[6px] border border-border bg-surface hover:bg-page text-[13px] font-medium text-text-main inline-flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Search className="w-3.5 h-3.5" />
                                 <span>Filter</span>
@@ -176,7 +176,7 @@ export default function UsersIndex({ users, filters = {} }) {
                         <button
                             type="button"
                             onClick={() => setShowAdd((v) => !v)}
-                            className="px-4 py-2 rounded-md bg-accent hover:bg-accent-hover text-white font-bold text-xs shadow-xs transition shrink-0 flex items-center gap-1.5 cursor-pointer"
+                            className="genesis-btn-primary px-4 py-2 text-[13px] shrink-0 flex items-center gap-1.5 cursor-pointer"
                         >
                             <Plus className="w-4 h-4" />
                             <span>Tambah Pengguna Baru</span>
@@ -185,18 +185,18 @@ export default function UsersIndex({ users, filters = {} }) {
                 </div>
 
                 {showAdd && (
-                    <div className="bg-surface p-6 rounded-xl border border-blue-200 shadow-md">
-                        <h3 className="font-extrabold text-sm text-logo-blue mb-4">Pendaftaran Pengguna Baru</h3>
+                    <div className="genesis-card p-6 border-primary/30 shadow-lg">
+                        <h3 className="font-display font-bold text-sm text-text-main mb-4">Pendaftaran Pengguna Baru</h3>
                         <form onSubmit={handleAddSubmit} className="space-y-4">
                             {Object.keys(errors).length > 0 && (
-                                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                                <div className="p-3 rounded-[8px] bg-rose-50 border border-error/30 text-rose-900 text-[12px]">
                                     {Object.values(errors).join(', ')}
                                 </div>
                             )}
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-text-main mb-1">
-                                        Nama Lengkap <span className="text-rose-500">*</span>
+                                    <label className="block text-[12px] font-medium text-text-main mb-1">
+                                        Nama Lengkap <span className="text-error">*</span>
                                     </label>
                                     <input
                                         type="text"
@@ -204,12 +204,12 @@ export default function UsersIndex({ users, filters = {} }) {
                                         value={data.name}
                                         onChange={(e) => setData('name', e.target.value)}
                                         placeholder="Nama Lengkap"
-                                        className="w-full px-3 py-2 rounded-md border text-xs focus:border-accent outline-none"
+                                        className="w-full px-3 py-2 rounded-[6px] border border-border text-[13px]"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-text-main mb-1">
-                                        Email <span className="text-rose-500">*</span>
+                                    <label className="block text-[12px] font-medium text-text-main mb-1">
+                                        Email <span className="text-error">*</span>
                                     </label>
                                     <input
                                         type="email"
@@ -217,12 +217,12 @@ export default function UsersIndex({ users, filters = {} }) {
                                         value={data.email}
                                         onChange={(e) => setData('email', e.target.value)}
                                         placeholder="nama@unesa.ac.id"
-                                        className="w-full px-3 py-2 rounded-md border text-xs focus:border-accent outline-none"
+                                        className="w-full px-3 py-2 rounded-[6px] border border-border text-[13px]"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-text-main mb-1">
-                                        Password <span className="text-rose-500">*</span>
+                                    <label className="block text-[12px] font-medium text-text-main mb-1">
+                                        Password <span className="text-error">*</span>
                                     </label>
                                     <input
                                         type="password"
@@ -230,18 +230,18 @@ export default function UsersIndex({ users, filters = {} }) {
                                         value={data.password}
                                         onChange={(e) => setData('password', e.target.value)}
                                         placeholder="Minimal 6 karakter"
-                                        className="w-full px-3 py-2 rounded-md border text-xs focus:border-accent outline-none"
+                                        className="w-full px-3 py-2 rounded-[6px] border border-border text-[13px]"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-text-main mb-1">
-                                        Peran (Role) <span className="text-rose-500">*</span>
+                                    <label className="block text-[12px] font-medium text-text-main mb-1">
+                                        Peran (Role) <span className="text-error">*</span>
                                     </label>
                                     <select
                                         required
                                         value={data.role}
                                         onChange={(e) => setData('role', e.target.value)}
-                                        className="w-full px-3 py-2 rounded-md border text-xs bg-white focus:border-accent outline-none"
+                                        className="w-full px-3 py-2 rounded-[6px] border border-border text-[13px] bg-surface"
                                     >
                                         <option value="po">Project Owner</option>
                                         <option value="pm">Project Manager</option>
@@ -251,18 +251,18 @@ export default function UsersIndex({ users, filters = {} }) {
                                     </select>
                                 </div>
                             </div>
-                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <div className="flex justify-end gap-2 pt-3 border-t border-border">
                                 <button
                                     type="button"
                                     onClick={() => setShowAdd(false)}
-                                    className="px-3.5 py-1.5 rounded-md border text-xs text-slate-600 hover:bg-slate-50 font-bold cursor-pointer"
+                                    className="px-3.5 py-2 rounded-[6px] border border-border text-[12px] text-text-main hover:bg-page font-medium cursor-pointer"
                                 >
                                     Batal
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="px-4 py-1.5 rounded-md bg-accent text-white font-bold text-xs hover:bg-accent-hover transition flex items-center gap-1 cursor-pointer"
+                                    className="genesis-btn-primary px-4 py-2 text-[12px] flex items-center gap-1 cursor-pointer"
                                 >
                                     <span>{processing ? 'Menyimpan...' : 'Daftarkan Pengguna →'}</span>
                                 </button>
@@ -271,26 +271,26 @@ export default function UsersIndex({ users, filters = {} }) {
                     </div>
                 )}
 
-                <div className="bg-surface rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div className="genesis-card">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                            <thead className="bg-page border-b border-slate-200 text-slate-600 uppercase tracking-wider font-extrabold text-[11px]">
+                        <table className="w-full text-left text-[13px]">
+                            <thead className="bg-page border-b border-border text-text-muted uppercase tracking-wider font-medium text-[11px]">
                                 <tr>
-                                    <th className="p-4">Pengguna</th>
-                                    <th className="p-4">Role Saat Ini</th>
-                                    <th className="p-4">Ubah Role</th>
-                                    <th className="p-4">Terdaftar</th>
-                                    <th className="p-4 text-center">Aksi</th>
+                                    <th className="px-4 py-3">Pengguna</th>
+                                    <th className="px-4 py-3">Role Saat Ini</th>
+                                    <th className="px-4 py-3">Ubah Role</th>
+                                    <th className="px-4 py-3">Terdaftar</th>
+                                    <th className="px-4 py-3 text-center">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-border">
                                 {items.map((u) => (
                                     <UserRow key={u.id} u={u} />
                                 ))}
                             </tbody>
                         </table>
                     </div>
-                    <div className="p-4 border-t border-slate-100">
+                    <div className="p-4 border-t border-border">
                         <Pagination links={users?.links} />
                     </div>
                 </div>

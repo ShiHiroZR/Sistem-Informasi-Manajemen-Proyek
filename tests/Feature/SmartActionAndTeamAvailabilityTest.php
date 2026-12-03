@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Milestone;
 use App\Models\Project;
+use App\Models\Proposal;
 use App\Models\Task;
 use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -64,13 +66,14 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         $member = TeamMember::where('project_id', $project->id)->where('user_id', $timUser->id)->first();
         $this->actingAs($timUser)->post(route('team.respond', $member), [
             'response' => 'accepted',
+            'signed_contract' => UploadedFile::fake()->create('Kontrak_Tim_Signed.pdf', 120, 'application/pdf'),
         ]);
         $timUser->refresh();
         $project->refresh();
 
         $actionStage2 = $project->smartAction($pm);
         $this->assertEquals('kanban', $actionStage2['stage']);
-        $this->assertStringContainsString('Papan Jadwal & Kanban', $actionStage2['label']);
+        $this->assertStringContainsString('Papan Jadwal', $actionStage2['label']);
         $this->assertEquals(route('schedules.index', $project), $actionStage2['url']);
 
         $actionTim = $project->smartAction($timUser);
@@ -81,7 +84,7 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         $timDash->assertOk();
         $timDash->assertInertia(fn (Assert $page) => $page
             ->component('Dashboards/Tim')
-            ->where('activeMemberships.0.project.smart_action.label', fn ($label) => str_contains($label, 'Papan Jadwal & Kanban'))
+            ->where('activeMemberships.0.project.smart_action.label', fn ($label) => str_contains($label, 'Papan Jadwal'))
         );
 
         // 3. TAHAP 3: Progres proyek mencapai 100% -> Tombol Pintar PM beralih ke Serah Terima & BAST
@@ -247,6 +250,7 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         // 2. Kandidat A menyetujui undangan lebih dulu -> Berhasil & kuota penuh (1/1)
         $acceptA = $this->actingAs($candidateA)->post(route('team.respond', $tmA), [
             'response' => 'accepted',
+            'signed_contract' => UploadedFile::fake()->create('Kontrak_A_Signed.pdf', 120, 'application/pdf'),
         ]);
         $acceptA->assertRedirect(route('dashboard'));
         $acceptA->assertSessionHas('success');
@@ -268,6 +272,7 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         // 4. Kandidat B mencoba menyetujui undangan setelah penuh -> Gagal & tidak masuk ke tim
         $acceptB = $this->actingAs($candidateB)->post(route('team.respond', $tmB), [
             'response' => 'accepted',
+            'signed_contract' => UploadedFile::fake()->create('Kontrak_B_Signed.pdf', 120, 'application/pdf'),
         ]);
         $acceptB->assertRedirect(route('dashboard'));
         $acceptB->assertSessionHas('error');
@@ -442,7 +447,10 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
 
         // Kandidat 1 accept (1/2 terisi) -> HARUS TETAP rekrut_tim karena kuota 2 belum terpenuhi
         $tm1 = TeamMember::where('project_id', $project->id)->where('user_id', $candidate1->id)->firstOrFail();
-        $this->actingAs($candidate1)->post(route('team.respond', $tm1), ['response' => 'accepted']);
+        $this->actingAs($candidate1)->post(route('team.respond', $tm1), [
+            'response' => 'accepted',
+            'signed_contract' => UploadedFile::fake()->create('Kontrak1_Signed.pdf', 120, 'application/pdf'),
+        ]);
         $project->refresh();
         $this->assertEquals('rekrut_tim', $project->smartAction($pm)['stage']);
         $this->assertStringContainsString('1/2', $project->smartAction($pm)['hint']);
@@ -458,7 +466,10 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
 
         // Kandidat 2 accept (2/2 terisi) -> BARU lanjut ke kanban
         $tm2 = TeamMember::where('project_id', $project->id)->where('user_id', $candidate2->id)->firstOrFail();
-        $this->actingAs($candidate2)->post(route('team.respond', $tm2), ['response' => 'accepted']);
+        $this->actingAs($candidate2)->post(route('team.respond', $tm2), [
+            'response' => 'accepted',
+            'signed_contract' => UploadedFile::fake()->create('Kontrak2_Signed.pdf', 120, 'application/pdf'),
+        ]);
         $project->refresh();
         $this->assertEquals('kanban', $project->smartAction($pm)['stage']);
     }
@@ -559,5 +570,135 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
                 ->where('permissions.show_full_tabs', true)
             );
         $this->actingAs($acceptedMember)->get(route('schedules.index', $project))->assertOk();
+    }
+
+    public function test_team_accept_requires_signed_contract_and_hides_rejected_members_in_project_team_list(): void
+    {
+        Storage::fake('public');
+
+        $po = User::factory()->create(['role' => 'po']);
+        $pm = User::factory()->create(['role' => 'pm']);
+        $candidateAccept = User::factory()->create(['role' => 'user', 'name' => 'Andi Penerima']);
+        $candidateReject = User::factory()->create(['role' => 'user', 'name' => 'Budi Penolak']);
+
+        $project = Project::create([
+            'title' => 'Proyek Uji Kontrak Bertandatangan',
+            'description' => 'Memastikan syarat upload kontrak dan penyembunyian penolak.',
+            'status' => 'on_going',
+            'po_id' => $po->id,
+            'pm_id' => $pm->id,
+        ]);
+
+        Proposal::create([
+            'project_id' => $project->id,
+            'pm_id' => $pm->id,
+            'status' => 'accepted',
+            'offered_budget' => 12000000,
+            'offered_duration' => 30,
+            'team_size' => 3,
+        ]);
+
+        $this->actingAs($pm)->post(route('team.invite', $project), [
+            'user_id' => $candidateAccept->id,
+            'role_in_project' => 'Frontend',
+            'contract_file' => UploadedFile::fake()->create('Draft_Andi.pdf', 100, 'application/pdf'),
+        ])->assertRedirect();
+
+        $this->actingAs($pm)->post(route('team.invite', $project), [
+            'user_id' => $candidateReject->id,
+            'role_in_project' => 'UI Designer',
+            'contract_file' => UploadedFile::fake()->create('Draft_Budi.pdf', 100, 'application/pdf'),
+        ])->assertRedirect();
+
+        $tmAccept = TeamMember::where('project_id', $project->id)->where('user_id', $candidateAccept->id)->firstOrFail();
+        $tmReject = TeamMember::where('project_id', $project->id)->where('user_id', $candidateReject->id)->firstOrFail();
+
+        // 1. Menerima undangan tanpa mengunggah kontrak bertandatangan harus gagal validasi
+        $this->actingAs($candidateAccept)
+            ->post(route('team.respond', $tmAccept), ['response' => 'accepted'])
+            ->assertSessionHasErrors('signed_contract');
+
+        $this->assertEquals('invited', $tmAccept->fresh()->status);
+
+        // 2. Menerima dengan mengunggah kontrak bertandatangan berhasil & menyimpan versi dokumen ke-2
+        $this->actingAs($candidateAccept)
+            ->post(route('team.respond', $tmAccept), [
+                'response' => 'accepted',
+                'signed_contract' => UploadedFile::fake()->create('Kontrak_Andi_Signed.pdf', 120, 'application/pdf'),
+            ])
+            ->assertRedirect(route('dashboard'));
+
+        $tmAccept->refresh();
+        $this->assertEquals('accepted', $tmAccept->status);
+        $this->assertEquals('Kontrak_Andi_Signed.pdf', $tmAccept->contract_original_name);
+        $this->assertEquals(2, $tmAccept->latestContractDocument?->version);
+
+        // 3. Menolak undangan tidak memerlukan upload file
+        $this->actingAs($candidateReject)
+            ->post(route('team.respond', $tmReject), ['response' => 'rejected'])
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertEquals('rejected', $tmReject->fresh()->status);
+
+        // 4. Halaman detail proyek tidak menampilkan anggota yang menolak, dan user penolak masih bisa dicari kembali untuk diundang
+        $showRes = $this->actingAs($pm)->get(route('projects.show', $project));
+        $showRes->assertOk();
+        $showRes->assertInertia(function (Assert $page) use ($candidateAccept, $candidateReject) {
+            $page->component('Projects/Show');
+            $props = $page->toArray()['props'];
+            $shownNames = collect($props['project']['team_members'])->pluck('user_name')->all();
+            $availableNames = collect($props['availableUsersForTeam'])->pluck('name')->all();
+
+            $this->assertContains($candidateAccept->name, $shownNames);
+            $this->assertNotContains($candidateReject->name, $shownNames);
+            $this->assertContains($candidateReject->name, $availableNames);
+        });
+    }
+
+    public function test_po_bast_approval_requires_signed_document(): void
+    {
+        Storage::fake('public');
+
+        $po = User::factory()->create(['role' => 'po']);
+        $pm = User::factory()->create(['role' => 'pm']);
+
+        $project = Project::create([
+            'title' => 'Proyek Uji BAST Bertandatangan PO',
+            'description' => 'Memastikan PO wajib mengunggah BAST bertandatangan saat menyetujui.',
+            'status' => 'handover',
+            'po_id' => $po->id,
+            'pm_id' => $pm->id,
+        ]);
+
+        // 1. Menyetujui BAST tanpa mengunggah file bertandatangan harus gagal validasi
+        $this->actingAs($po)
+            ->post(route('bast.review', $project), [
+                'status' => 'approved',
+                'notes' => 'Disetujui tanpa file',
+            ])
+            ->assertSessionHasErrors('signed_file');
+
+        $this->assertEquals('handover', $project->fresh()->status);
+
+        // 2. Meminta revisi BAST tetap bisa tanpa upload file bertandatangan
+        $this->actingAs($po)
+            ->post(route('bast.review', $project), [
+                'status' => 'revision',
+                'notes' => 'Perbaiki halaman tanda tangan.',
+            ])
+            ->assertSessionDoesntHaveErrors();
+
+        // 3. Menyetujui BAST dengan file bertandatangan berhasil mengesahkan & menutup proyek
+        $this->actingAs($po)
+            ->post(route('bast.review', $project), [
+                'status' => 'approved',
+                'notes' => 'BAST sudah ditandatangani kedua belah pihak.',
+                'signed_file' => UploadedFile::fake()->create('BAST_Signed_PO_Final.pdf', 250, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $project->refresh();
+        $this->assertEquals('selesai', $project->status);
+        $this->assertEquals('BAST_Signed_PO_Final.pdf', $project->latestBastDocument?->original_name);
     }
 }

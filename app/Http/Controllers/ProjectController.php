@@ -596,15 +596,17 @@ class ProjectController extends Controller
                 'bast_approval' => $isInvolved ? $formatApproval($project->bastApproval) : null,
                 'latest_bast_document' => $isInvolved ? $formatDoc($project->latestBastDocument) : null,
                 'bast_documents' => $isInvolved ? $project->bastDocuments->map($formatDoc)->values()->all() : [],
-                'team_members' => $isInvolved ? $project->teamMembers->map(fn ($tm) => [
-                    'id' => $tm->id,
-                    'user_id' => $tm->user_id,
-                    'user_name' => $tm->user?->name ?? '-',
-                    'user_email' => $tm->user?->email ?? '-',
-                    'role_in_project' => $tm->role_in_project,
-                    'status' => $tm->status,
-                    'contract_url' => $tm->contract_url,
-                ])->values()->all() : [],
+                'team_members' => $isInvolved ? $project->teamMembers
+                    ->whereIn('status', ['accepted', 'invited'])
+                    ->map(fn ($tm) => [
+                        'id' => $tm->id,
+                        'user_id' => $tm->user_id,
+                        'user_name' => $tm->user?->name ?? '-',
+                        'user_email' => $tm->user?->email ?? '-',
+                        'role_in_project' => $tm->role_in_project,
+                        'status' => $tm->status,
+                        'contract_url' => $tm->contract_url,
+                    ])->values()->all() : [],
                 'milestones' => $isInvolved ? $project->milestones->map(fn ($ms) => [
                     'id' => $ms->id,
                     'title' => $ms->title,

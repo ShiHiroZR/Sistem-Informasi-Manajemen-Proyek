@@ -47,27 +47,27 @@ class ScheduleVersion extends Model
         if ($this->is_baseline) {
             return [
                 'text' => '🔒 Baseline Aktif',
-                'class' => 'bg-blue-100 text-logo-blue border-blue-300 font-bold',
+                'class' => 'bg-[#0554F2]/[0.08] text-primary border-primary/25 font-medium rounded-full',
             ];
         }
 
         if (str_starts_with($this->label, 'Baseline')) {
             return [
                 'text' => '📁 Baseline Terdahulu',
-                'class' => 'bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold',
+                'class' => 'bg-slate-100 text-text-main border-border font-medium rounded-full',
             ];
         }
 
         if (str_starts_with($this->label, 'Snapshot Pra-CR')) {
             return [
                 'text' => '📸 Snapshot Sebelum CR',
-                'class' => 'bg-amber-50 text-amber-800 border-amber-200 font-semibold',
+                'class' => 'bg-amber-50 text-amber-800 border-warning/30 font-medium rounded-full',
             ];
         }
 
         return [
             'text' => '📸 Snapshot Manual',
-            'class' => 'bg-slate-100 text-slate-700 border-slate-200 font-semibold',
+            'class' => 'bg-slate-100 text-text-muted border-border font-medium rounded-full',
         ];
     }
 }
