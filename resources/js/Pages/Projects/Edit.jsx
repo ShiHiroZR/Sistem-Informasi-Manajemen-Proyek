@@ -42,7 +42,7 @@ export default function ProjectsEdit({ project, templates = [] }) {
                                 </span>
                                 <span className="font-mono text-xs text-neutral">ID #{project.id}</span>
                             </div>
-                            <h2 className="font-display text-xl font-bold text-text-main">Edit Draf Proyek (Fase 1: Bidding)</h2>
+                            <h2 className="font-display text-xl font-bold text-text-main">Edit Draf Proyek</h2>
                             <p className="text-[13px] text-text-muted mt-1">
                                 Perbarui rincian kebutuhan, anggaran, durasi, atau template proposal sebelum proyek dibuka untuk umum.
                             </p>

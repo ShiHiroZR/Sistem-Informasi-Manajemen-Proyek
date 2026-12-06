@@ -455,6 +455,13 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         $this->assertEquals('rekrut_tim', $project->smartAction($pm)['stage']);
         $this->assertStringContainsString('1/2', $project->smartAction($pm)['hint']);
 
+        $this->actingAs($pm)->get(route('projects.show', $project))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('project.is_recruiting_team', true)
+                ->where('project.is_team_full', false)
+            );
+
         // Invite kandidat 2 -> masih 1/2 -> tetap rekrut_tim
         $this->actingAs($pm)->post(route('team.invite', $project), [
             'user_id' => $candidate2->id,
@@ -472,6 +479,13 @@ class SmartActionAndTeamAvailabilityTest extends TestCase
         ]);
         $project->refresh();
         $this->assertEquals('kanban', $project->smartAction($pm)['stage']);
+
+        $this->actingAs($pm)->get(route('projects.show', $project))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('project.is_recruiting_team', false)
+                ->where('project.is_team_full', true)
+            );
     }
 
     public function test_invited_and_uninvolved_or_rejected_bidders_cannot_view_internal_project_details(): void

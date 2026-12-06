@@ -211,11 +211,6 @@ export default function ProjectsShow({
                                     <span className={`px-2.5 py-0.5 text-[11px] rounded-full border ${project.status_badge?.class}`}>
                                         {project.status_badge?.text}
                                     </span>
-                                    {permissions.is_privileged && (
-                                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 border border-border text-text-main uppercase tracking-wider">
-                                            Mode Product Owner
-                                        </span>
-                                    )}
                                 </div>
 
                                 <h1 className="font-display text-xl sm:text-2xl font-bold text-text-main leading-snug">{project.title}</h1>
@@ -305,7 +300,7 @@ export default function ProjectsShow({
                                             <button
                                                 type="button"
                                                 onClick={() => openDocSection('kontrak')}
-                                                className="px-4 py-2 rounded-[6px] border border-warning/40 bg-amber-50 hover:bg-amber-100 text-amber-900 font-medium text-[12px] transition cursor-pointer"
+                                                className="genesis-btn-primary px-4 py-2 text-[12px] cursor-pointer"
                                             >
                                                 Rekrut Anggota Tim &rarr;
                                             </button>
@@ -327,12 +322,14 @@ export default function ProjectsShow({
                                                     : 'Serah Terima →'}
                                             </button>
                                         )}
-                                        <Link
-                                            href={`/projects/${project.id}/schedules`}
-                                            className="genesis-btn-primary px-4 py-2 text-[12px]"
-                                        >
-                                            📋 Papan Jadwal
-                                        </Link>
+                                        {['on_going', 'handover', 'selesai'].includes(project.status) && !project.is_recruiting_team && (
+                                            <Link
+                                                href={`/projects/${project.id}/schedules`}
+                                                className="genesis-btn-primary px-4 py-2 text-[12px]"
+                                            >
+                                                📋 Papan Jadwal
+                                            </Link>
+                                        )}
                                     </>
                                 )}
 
@@ -613,7 +610,7 @@ export default function ProjectsShow({
                                                         Tahapan penting pengerjaan proyek dari baseline jadwal
                                                     </p>
                                                 </div>
-                                                {project.status !== 'open_bidding' && (
+                                                {['on_going', 'handover', 'selesai'].includes(project.status) && !project.is_recruiting_team && (
                                                     <Link
                                                         href={`/projects/${project.id}/schedules`}
                                                         className="text-xs text-primary hover:underline font-medium"
@@ -629,9 +626,13 @@ export default function ProjectsShow({
                                                         <EmptyState
                                                             icon="task"
                                                             title="Belum ada milestone ditentukan"
-                                                            description="Susun tahapan milestone dan task proyek pada Papan Jadwal."
-                                                            actionLabel="Susun Jadwal Sekarang"
-                                                            actionUrl={`/projects/${project.id}/schedules`}
+                                                            description={
+                                                                project.is_recruiting_team
+                                                                    ? 'Lengkapi seluruh anggota tim terlebih dahulu sebelum menyusun jadwal dan task proyek.'
+                                                                    : 'Susun tahapan milestone dan task proyek pada Papan Jadwal.'
+                                                            }
+                                                            actionLabel={!project.is_recruiting_team ? 'Susun Jadwal Sekarang' : ''}
+                                                            actionUrl={!project.is_recruiting_team ? `/projects/${project.id}/schedules` : ''}
                                                         />
                                                     </div>
                                                 ) : (

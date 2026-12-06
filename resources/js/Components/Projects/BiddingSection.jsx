@@ -401,34 +401,52 @@ export function CandidateBiddingSection({
         }
 
         if (!minStart || !maxEnd) return null;
-        const spanDays = Math.round((Date.parse(maxEnd) - Date.parse(minStart)) / 86400000);
-        const offeredDays = data.offered_duration ? Number(data.offered_duration) : 0;
-        const exceedsDuration = offeredDays > 0 && spanDays > offeredDays;
+        const spanDays = Math.max(1, Math.round((Date.parse(maxEnd) - Date.parse(minStart)) / 86400000));
 
         return {
+            minStart,
+            maxEnd,
             spanDays,
-            offeredDays,
-            exceedsDuration,
             invalidTarget,
             invalidOrder,
-            isInvalid: exceedsDuration || invalidTarget || invalidOrder,
+            isInvalid: invalidTarget || invalidOrder,
         };
-    }, [data.milestones, data.offered_duration, targetEnd]);
+    }, [data.milestones, targetEnd]);
+
+    const formatShortDate = (isoDate) => {
+        if (!isoDate) return '-';
+        const d = new Date(`${isoDate}T00:00:00`);
+        if (Number.isNaN(d.getTime())) return isoDate;
+        return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+
+    const syncMilestonesAndDuration = (nextMilestones) => {
+        let minStart = null;
+        let maxEnd = null;
+        for (const ms of nextMilestones) {
+            if (ms.start_date && (!minStart || ms.start_date < minStart)) minStart = ms.start_date;
+            if (ms.end_date && (!maxEnd || ms.end_date > maxEnd)) maxEnd = ms.end_date;
+        }
+        const computedDuration =
+            minStart && maxEnd ? String(Math.max(1, Math.round((Date.parse(maxEnd) - Date.parse(minStart)) / 86400000))) : '';
+        setData((prev) => ({
+            ...prev,
+            milestones: nextMilestones,
+            offered_duration: computedDuration,
+        }));
+    };
 
     const addMilestoneRow = () => {
-        setData('milestones', [...data.milestones, { title: '', start_date: '', end_date: '' }]);
+        syncMilestonesAndDuration([...data.milestones, { title: '', start_date: '', end_date: '' }]);
     };
 
     const updateMilestoneRow = (idx, field, val) => {
         const next = data.milestones.map((m, i) => (i === idx ? { ...m, [field]: val } : m));
-        setData('milestones', next);
+        syncMilestonesAndDuration(next);
     };
 
     const removeMilestoneRow = (idx) => {
-        setData(
-            'milestones',
-            data.milestones.filter((_, i) => i !== idx)
-        );
+        syncMilestonesAndDuration(data.milestones.filter((_, i) => i !== idx));
     };
 
     const submitProposal = (e) => {
@@ -444,7 +462,7 @@ export function CandidateBiddingSection({
         <div id="bidding-section" className="genesis-card p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
                 <div>
-                    <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider block">Fase 1: Bidding Calon PM</span>
+                    <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider block">Bidding Calon PM</span>
                     <h3 className="font-display font-bold text-base text-text-main tracking-tight">Pengajuan Proposal &amp; Penawaran Proyek</h3>
                 </div>
                 {myProposal && (
@@ -613,22 +631,21 @@ export function CandidateBiddingSection({
                                         </div>
                                         <div>
                                             <label className="block text-xs font-medium text-text-main mb-1">
-                                                Estimasi Durasi (Hari) <span className="text-error">*</span>
+                                                Estimasi Durasi Pengerjaan (Otomatis)
                                             </label>
-                                            <input
-                                                type="number"
-                                                required
-                                                min="1"
-                                                max={maxDays || undefined}
-                                                value={data.offered_duration}
-                                                onChange={(e) => setData('offered_duration', e.target.value)}
-                                                placeholder="Contoh: 45"
-                                                className="w-full px-3 py-2 rounded-[6px] border border-border text-xs bg-surface outline-none"
-                                            />
+                                            <div className="w-full px-3 py-2 rounded-[6px] border border-border bg-page text-xs flex items-center justify-between gap-2">
+                                                <span className="font-mono font-semibold text-text-main">
+                                                    {milestoneSummary ? `${milestoneSummary.spanDays} Hari` : 'Mengikuti Milestone'}
+                                                </span>
+                                                {milestoneSummary?.maxEnd && (
+                                                    <span className="text-[11px] font-mono text-text-muted">
+                                                        s/d {formatShortDate(milestoneSummary.maxEnd)}
+                                                    </span>
+                                                )}
+                                            </div>
                                             <p className="text-[11px] text-text-muted mt-1">
-                                                {maxDays
-                                                    ? `Maksimal ${maxDays} hari (Target PO: ${project.target_end_date_label}).`
-                                                    : 'Durasi pengerjaan sampai selesai.'}
+                                                Otomatis dihitung dari tanggal selesai milestone paling akhir.
+                                                {maxDays && ` (Maks. ${maxDays} hari / ${project.target_end_date_label})`}
                                             </p>
                                         </div>
                                         <div>
@@ -752,11 +769,7 @@ export function CandidateBiddingSection({
                                                     ? `Melebihi target proyek (${targetEnd})`
                                                     : milestoneSummary.invalidOrder
                                                     ? 'Tanggal selesai milestone tidak valid'
-                                                    : milestoneSummary.exceedsDuration
-                                                    ? `Rentang ${milestoneSummary.spanDays} hari > batas ${milestoneSummary.offeredDays} hari!`
-                                                    : milestoneSummary.offeredDays > 0
-                                                    ? `Rentang milestone: ${milestoneSummary.spanDays} / ${milestoneSummary.offeredDays} hari`
-                                                    : `Rentang milestone: ${milestoneSummary.spanDays} hari`}
+                                                    : `Total durasi: ${milestoneSummary.spanDays} hari (s/d ${formatShortDate(milestoneSummary.maxEnd)})`}
                                             </span>
                                         )}
                                     </div>

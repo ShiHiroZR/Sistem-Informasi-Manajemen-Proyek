@@ -74,7 +74,12 @@ export default function ChangeRequestTab({
         attachment: null,
     });
 
-    const [manualTargetEdit, setManualTargetEdit] = useState(false);
+    const formatShortDate = (isoDate) => {
+        if (!isoDate) return '-';
+        const d = new Date(`${isoDate}T00:00:00`);
+        if (Number.isNaN(d.getTime())) return isoDate;
+        return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
 
     const handleMilestoneDateChange = (msId, field, value) => {
         const nextMs = {
@@ -102,15 +107,20 @@ export default function ChangeRequestTab({
         let nextTarget = data.proposed_target_end_date;
 
         if (anyChanged && minStart && maxEnd) {
-            const spanDays = Math.round((Date.parse(maxEnd) - Date.parse(minStart)) / 86400000);
-            nextDuration = String(project.estimated_duration > 0 ? Math.max(project.estimated_duration, spanDays) : spanDays);
-            nextTarget = !project.target_end_date || maxEnd > project.target_end_date ? maxEnd : project.target_end_date;
-            setManualTargetEdit(false);
+            let refStartMs = Date.parse(minStart);
+            if (project.estimated_duration > 0 && project.target_end_date) {
+                const baselineStartMs = Date.parse(project.target_end_date) - project.estimated_duration * 86400000;
+                if (baselineStartMs < refStartMs) {
+                    refStartMs = baselineStartMs;
+                }
+            }
+            const computedDays = Math.max(1, Math.round((Date.parse(maxEnd) - refStartMs) / 86400000));
+            nextDuration = String(computedDays);
+            nextTarget = maxEnd;
         } else if (!anyChanged) {
             if (project.estimated_duration > 0) nextDuration = String(project.estimated_duration);
             if (project.target_end_date) {
                 nextTarget = project.target_end_date;
-                setManualTargetEdit(false);
             }
         }
 
@@ -120,24 +130,6 @@ export default function ChangeRequestTab({
             proposed_duration: nextDuration,
             proposed_target_end_date: nextTarget,
         }));
-    };
-
-    const handleDurationChange = (val) => {
-        const baseDur = project.estimated_duration || 0;
-        const baseTarget = project.target_end_date || '';
-        const newDur = parseInt(val || '0', 10);
-        let nextTarget = data.proposed_target_end_date;
-
-        if (baseDur > 0 && baseTarget && newDur > 0 && !manualTargetEdit) {
-            const delta = newDur - baseDur;
-            const d = new Date(`${baseTarget}T00:00:00Z`);
-            if (!Number.isNaN(d.getTime())) {
-                d.setUTCDate(d.getUTCDate() + delta);
-                nextTarget = d.toISOString().slice(0, 10);
-            }
-        }
-
-        setData((prev) => ({ ...prev, proposed_duration: val, proposed_target_end_date: nextTarget }));
     };
 
     const durationDiff =
@@ -342,50 +334,97 @@ export default function ChangeRequestTab({
                                             </div>
                                         )}
 
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                                            <div>
-                                                <div className="flex items-center justify-between gap-2 mb-1">
-                                                    <label className="block text-xs font-medium text-text-main">
-                                                        Usulan Durasi Pengerjaan Total (Hari){' '}
-                                                        <span className="text-[11px] font-normal text-text-muted">
-                                                            (Saat ini: {project.estimated_duration} Hari)
+                                        {(project.milestones || []).length > 0 ? (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                                                <div className="p-3 rounded-[8px] border border-border bg-page space-y-1">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                                                            Usulan Durasi Pengerjaan (Otomatis)
                                                         </span>
-                                                    </label>
-                                                    {durationDiff !== 0 && (
-                                                        <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-primary/10 text-primary border border-primary/20">
-                                                            {durationDiff > 0 ? `+${durationDiff}` : durationDiff} Hari
-                                                        </span>
+                                                        {durationDiff !== 0 && (
+                                                            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-primary/10 text-primary border border-primary/20">
+                                                                {durationDiff > 0 ? `+${durationDiff}` : durationDiff} Hari
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="font-mono text-sm font-bold text-text-main">
+                                                        {data.proposed_duration ? `${data.proposed_duration} Hari` : '-'}
+                                                        {project.estimated_duration > 0 && (
+                                                            <span className="text-[11px] font-sans font-normal text-text-muted ml-2">
+                                                                (Saat ini: {project.estimated_duration} Hari)
+                                                            </span>
+                                                        )}
+                                                    </p>
+                                                    <p className="text-[11px] text-text-muted">
+                                                        Otomatis terhitung dari tanggal selesai milestone paling akhir.
+                                                    </p>
+                                                </div>
+
+                                                <div className="p-3 rounded-[8px] border border-border bg-page space-y-1">
+                                                    <span className="block text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                                                        Usulan Target Selesai Proyek (Otomatis)
+                                                    </span>
+                                                    <p className="font-mono text-sm font-bold text-text-main">
+                                                        {data.proposed_target_end_date
+                                                            ? formatShortDate(data.proposed_target_end_date)
+                                                            : project.target_end_date_label || '-'}
+                                                    </p>
+                                                    {project.target_end_date_label && (
+                                                        <p className="text-[11px] text-text-muted">
+                                                            Target saat ini: {project.target_end_date_label}
+                                                        </p>
                                                     )}
                                                 </div>
-                                                <input
-                                                    type="number"
-                                                    min="1"
-                                                    max="3650"
-                                                    value={data.proposed_duration}
-                                                    onChange={(e) => handleDurationChange(e.target.value)}
-                                                    className="w-full px-3 py-2 text-xs border border-border rounded-[6px] bg-surface outline-none"
-                                                />
                                             </div>
-                                            <div>
-                                                <label className="block text-xs font-medium text-text-main mb-1">
-                                                    Usulan Target Selesai Proyek{' '}
-                                                    {project.target_end_date_label && (
-                                                        <span className="text-[11px] font-normal text-text-muted">
-                                                            (Saat ini: {project.target_end_date_label})
+                                        ) : (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                                                <div className="p-3 rounded-[8px] border border-border bg-page space-y-1">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                                                            Usulan Durasi Pengerjaan (Otomatis)
                                                         </span>
-                                                    )}
-                                                </label>
-                                                <input
-                                                    type="date"
-                                                    value={data.proposed_target_end_date}
-                                                    onChange={(e) => {
-                                                        setManualTargetEdit(true);
-                                                        setData('proposed_target_end_date', e.target.value);
-                                                    }}
-                                                    className="w-full px-3 py-2 text-xs border border-border rounded-[6px] bg-surface outline-none"
-                                                />
+                                                        {durationDiff !== 0 && (
+                                                            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-primary/10 text-primary border border-primary/20">
+                                                                {durationDiff > 0 ? `+${durationDiff}` : durationDiff} Hari
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="font-mono text-sm font-bold text-text-main">
+                                                        {data.proposed_duration ? `${data.proposed_duration} Hari` : '-'}
+                                                    </p>
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-medium text-text-main mb-1">
+                                                        Usulan Target Selesai Proyek{' '}
+                                                        {project.target_end_date_label && (
+                                                            <span className="text-[11px] font-normal text-text-muted">
+                                                                (Saat ini: {project.target_end_date_label})
+                                                            </span>
+                                                        )}
+                                                    </label>
+                                                    <input
+                                                        type="date"
+                                                        value={data.proposed_target_end_date}
+                                                        onChange={(e) => {
+                                                            const nextTarget = e.target.value;
+                                                            let nextDuration = data.proposed_duration;
+                                                            if (project.target_end_date && project.estimated_duration > 0 && nextTarget) {
+                                                                const delta = Math.round(
+                                                                    (Date.parse(nextTarget) - Date.parse(project.target_end_date)) / 86400000
+                                                                );
+                                                                nextDuration = String(Math.max(1, project.estimated_duration + delta));
+                                                            }
+                                                            setData((prev) => ({
+                                                                ...prev,
+                                                                proposed_target_end_date: nextTarget,
+                                                                proposed_duration: nextDuration,
+                                                            }));
+                                                        }}
+                                                        className="w-full px-3 py-2 text-xs border border-border rounded-[6px] bg-surface outline-none"
+                                                    />
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
                                     </div>
                                 )
                             )}

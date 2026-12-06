@@ -28,7 +28,7 @@ export default function ProjectsCreate({ templates = [] }) {
             <div className="max-w-3xl mx-auto space-y-6">
                 <div className="genesis-card p-8">
                     <div className="border-b border-border pb-4 mb-6">
-                        <h2 className="font-display text-xl font-bold text-text-main">Form Pengadaan Proyek Baru (Fase 1: Bidding)</h2>
+                        <h2 className="font-display text-xl font-bold text-text-main">Form Pengadaan Proyek Baru</h2>
                         <p className="text-[13px] text-text-muted mt-1">
                             Sebagai Product Owner, buat proyek baru, tentukan spesifikasi kebutuhan, anggaran, dan buka tender proposal untuk
                             user/calon Project Manager.

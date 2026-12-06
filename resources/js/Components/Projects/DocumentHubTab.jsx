@@ -186,7 +186,7 @@ export default function DocumentHubTab({
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="font-display font-bold text-sm sm:text-base text-text-main tracking-tight">
-                                    Tender &amp; Proposal Bidding (Fase 1)
+                                    Tender &amp; Proposal Bidding 
                                 </h3>
                                 <span
                                     className={`px-2.5 py-0.5 text-[11px] font-medium rounded-full border ${
@@ -513,7 +513,7 @@ export default function DocumentHubTab({
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="font-display font-bold text-sm sm:text-base text-text-main tracking-tight">
-                                    Project Charter / Piagam Proyek (Fase 2)
+                                    Project Charter / Piagam Proyek 
                                 </h3>
                                 {project.charter_approval ? (
                                     <span
@@ -756,7 +756,7 @@ export default function DocumentHubTab({
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="font-display font-bold text-sm sm:text-base text-text-main tracking-tight">
-                                    Kontrak Kerja Anggota Tim (Fase 3)
+                                    Kontrak Kerja Anggota Tim 
                                 </h3>
                                 {project.max_team_size !== null ? (
                                     <span
@@ -1050,7 +1050,7 @@ export default function DocumentHubTab({
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="font-display font-bold text-sm sm:text-base text-text-main tracking-tight">
-                                    Penyelesaian Proyek &amp; Dokumen BAST (Fase 4)
+                                    Penyelesaian Proyek &amp; Dokumen BAST 
                                 </h3>
                                 {bastApproval ? (
                                     <span

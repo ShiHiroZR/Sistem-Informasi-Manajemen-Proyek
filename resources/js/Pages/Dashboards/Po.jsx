@@ -69,7 +69,7 @@ export default function PoDashboard({ stats = {}, myProjects = [], pendingPropos
                             <div className="flex items-center gap-2">
                                 <span className="w-2 h-2 rounded-full bg-warning animate-pulse" />
                                 <h3 className="font-display font-bold text-text-main text-xs uppercase tracking-wider">
-                                    Proposal Masuk Butuh Penilaian (Fase 1)
+                                    Proposal Masuk Butuh Penilaian
                                 </h3>
                             </div>
                             <span className="px-2.5 py-0.5 text-[11px] font-medium bg-warning text-white rounded-full">
@@ -123,7 +123,7 @@ export default function PoDashboard({ stats = {}, myProjects = [], pendingPropos
                             <div className="flex items-center gap-2">
                                 <span className="w-2 h-2 rounded-full bg-primary" />
                                 <h3 className="font-display font-bold text-text-main text-xs uppercase tracking-wider">
-                                    Permohonan Perubahan / CR Menunggu (Fase 2)
+                                    Permohonan Perubahan / CR Menunggu
                                 </h3>
                             </div>
                             <span className="px-2.5 py-0.5 text-[11px] font-medium bg-slate-100 border border-border text-text-main rounded-full">

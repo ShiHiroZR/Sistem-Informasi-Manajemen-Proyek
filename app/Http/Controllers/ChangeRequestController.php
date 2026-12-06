@@ -544,19 +544,34 @@ class ChangeRequestController extends Controller
         $effectiveDuration = $proposedDuration ?? (int) $project->estimated_duration;
         $effectiveTargetEnd = $proposedTargetEndDate ?? $project->target_end_date?->format('Y-m-d');
 
-        // Jika ada milestone yang diubah, pastikan total durasi & target selesai proyek ikut menyesuaikan otomatis
+        // Jika ada milestone yang diubah, hitung otomatis total durasi & target selesai proyek dari tanggal selesai milestone paling akhir
         if (!empty($changedMilestones)) {
             $validRanges = collect($resultingRanges)->filter(fn ($r) => !empty($r['start_date']) && !empty($r['end_date']));
             if ($validRanges->isNotEmpty()) {
                 $minStart = $validRanges->map(fn ($r) => Carbon::parse($r['start_date'])->startOfDay())->min();
                 $maxEnd = $validRanges->map(fn ($r) => Carbon::parse($r['end_date'])->startOfDay())->max();
                 if ($minStart && $maxEnd) {
-                    $spanDays = (int) $minStart->diffInDays($maxEnd);
-                    if ($spanDays > $effectiveDuration) {
+                    $refStart = $minStart;
+                    if ($project->target_end_date && (int) $project->estimated_duration > 0) {
+                        $baselineStart = $project->target_end_date->copy()->startOfDay()->subDays((int) $project->estimated_duration);
+                        if ($baselineStart->lt($refStart)) {
+                            $refStart = $baselineStart;
+                        }
+                    }
+
+                    $computedDuration = max(1, (int) $refStart->diffInDays($maxEnd));
+                    $spanDays = max(1, (int) $minStart->diffInDays($maxEnd));
+                    $maxEndStr = $maxEnd->format('Y-m-d');
+
+                    if ($proposedDuration === null) {
+                        $effectiveDuration = $computedDuration;
+                    } elseif ($spanDays > $effectiveDuration) {
                         $effectiveDuration = $spanDays;
                     }
-                    $maxEndStr = $maxEnd->format('Y-m-d');
-                    if (!$effectiveTargetEnd || $maxEndStr > $effectiveTargetEnd) {
+
+                    if ($proposedTargetEndDate === null) {
+                        $effectiveTargetEnd = $maxEndStr;
+                    } elseif (!$effectiveTargetEnd || $maxEndStr > $effectiveTargetEnd) {
                         $effectiveTargetEnd = $maxEndStr;
                     }
                 }

@@ -66,18 +66,27 @@ class ProposalController extends Controller
             }
         }
 
-        if ($project->target_end_date && !empty($validated['offered_duration'])) {
+        $offeredDuration = isset($validated['offered_duration']) ? (int) $validated['offered_duration'] : 0;
+        if ($offeredDuration <= 0 && !empty($cleanedMilestones)) {
+            $minStart = collect($cleanedMilestones)->map(fn ($m) => \Carbon\Carbon::parse($m['start_date'])->startOfDay())->min();
+            $maxEnd = collect($cleanedMilestones)->map(fn ($m) => \Carbon\Carbon::parse($m['end_date'])->startOfDay())->max();
+            if ($minStart && $maxEnd) {
+                $offeredDuration = max(1, (int) $minStart->diffInDays($maxEnd));
+            }
+        }
+
+        if ($project->target_end_date && $offeredDuration > 0) {
             $maxAllowedDays = max(0, (int) now()->startOfDay()->diffInDays($project->target_end_date->copy()->startOfDay(), false));
-            if ((int) $validated['offered_duration'] > $maxAllowedDays) {
+            if ($offeredDuration > $maxAllowedDays) {
                 return back()->withErrors([
-                    'offered_duration' => "Estimasi durasi ({$validated['offered_duration']} hari) melebihi sisa waktu hingga target selesai proyek ({$project->target_end_date->translatedFormat('d M Y')}, maksimal {$maxAllowedDays} hari).",
+                    'offered_duration' => "Estimasi durasi ({$offeredDuration} hari) melebihi sisa waktu hingga target selesai proyek ({$project->target_end_date->translatedFormat('d M Y')}, maksimal {$maxAllowedDays} hari).",
                 ])->withInput();
             }
         }
 
         $milestoneScheduleError = $project->validateMilestonesWithinSchedule(
             $cleanedMilestones,
-            isset($validated['offered_duration']) ? (int) $validated['offered_duration'] : null,
+            $offeredDuration > 0 ? $offeredDuration : null,
             null,
             false
         );
@@ -92,7 +101,7 @@ class ProposalController extends Controller
                 'status' => 'submitted',
                 'notes' => $validated['notes'] ?? null,
                 'offered_budget' => $validated['offered_budget'] ?? 0,
-                'offered_duration' => $validated['offered_duration'] ?? 0,
+                'offered_duration' => $offeredDuration,
                 'team_size' => $validated['team_size'] ?? 1,
                 'milestones_data' => $cleanedMilestones,
             ]

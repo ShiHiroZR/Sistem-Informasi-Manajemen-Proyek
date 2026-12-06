@@ -581,6 +581,34 @@ class NewBiddingFlowTest extends TestCase
             'project_id' => $project->id,
             'pm_id' => $calonPm->id,
         ]);
+
+        // 4. Pengajuan bidding tanpa input offered_duration -> otomatis dihitung dari milestone awal s/d akhir
+        $calonPm2 = User::factory()->create(['role' => 'user']);
+        $autoDurRes = $this->actingAs($calonPm2)->post(route('proposals.store', $project), [
+            'file' => UploadedFile::fake()->create('Proposal_Auto.pdf', 200, 'application/pdf'),
+            'charter_file' => UploadedFile::fake()->create('Charter_Auto.pdf', 200, 'application/pdf'),
+            'offered_budget' => 3000000,
+            'team_size' => 2,
+            'milestones' => [
+                [
+                    'title' => 'Milestone A',
+                    'start_date' => now()->toDateString(),
+                    'end_date' => now()->addDays(6)->toDateString(),
+                ],
+                [
+                    'title' => 'Milestone B',
+                    'start_date' => now()->addDays(7)->toDateString(),
+                    'end_date' => now()->addDays(14)->toDateString(),
+                ],
+            ],
+        ]);
+        $autoDurRes->assertRedirect();
+        $autoDurRes->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('proposals', [
+            'project_id' => $project->id,
+            'pm_id' => $calonPm2->id,
+            'offered_duration' => 14,
+        ]);
     }
 
     public function test_project_charter_is_required_during_bidding_and_auto_approved_on_award(): void

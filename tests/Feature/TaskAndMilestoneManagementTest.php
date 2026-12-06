@@ -564,6 +564,29 @@ class TaskAndMilestoneManagementTest extends TestCase
 
         $baselineV1->refresh();
         $this->assertFalse((bool) $baselineV1->is_baseline);
+
+        // 5. CR jadwal cukup dengan milestone_changes (tanpa mengirim proposed_duration/proposed_target_end_date) -> otomatis terhitung dari milestone akhir
+        $msAwarded = $awardProject->milestones()->firstOrFail();
+        $autoCrRes = $this->actingAs($calonPm)->post(route('change_requests.store', $awardProject), [
+            'type' => 'schedule',
+            'reason' => 'Perpanjang milestone paling akhir 5 hari lagi',
+            'attachment' => UploadedFile::fake()->create('Adendum_Milestone.pdf', 120, 'application/pdf'),
+            'milestone_changes' => [
+                $msAwarded->id => [
+                    'start_date' => now()->toDateString(),
+                    'end_date' => now()->addDays(40)->toDateString(),
+                ],
+            ],
+        ]);
+        $autoCrRes->assertRedirect();
+        $autoCrRes->assertSessionHas('success');
+
+        $autoCr = \App\Models\ChangeRequest::where('project_id', $awardProject->id)
+            ->where('status', 'pending')
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertEquals(40, $autoCr->new_value['estimated_duration']);
+        $this->assertEquals(now()->addDays(40)->toDateString(), $autoCr->new_value['target_end_date']);
     }
 
     public function test_duplicate_pending_cr_for_same_target_is_blocked(): void
